@@ -1,0 +1,11 @@
+/**
+ * Cache tags for what public pages show. Reads that Visitors see are cached
+ * under these, and a successful write refreshes its tag.
+ */
+export const contentTags = {
+  profile: "profile",
+  /** The Projects list and every Case Study. */
+  projects: "projects",
+} as const;
+
+export type ContentTag = (typeof contentTags)[keyof typeof contentTags];

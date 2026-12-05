@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export type SocialLink = { label: string; url: string };
 
@@ -24,6 +24,44 @@ export const profile = pgTable(
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [check("profile_single_row", sql`${table.id} = 1`)],
+);
+
+/** A Project is a Draft, which Visitors never see, or Published. */
+export const projectStatus = pgEnum("project_status", ["draft", "published"]);
+export type ProjectStatus = (typeof projectStatus.enumValues)[number];
+
+/** What a Project's cover is: a still image or a short video. */
+export const mediaKind = pgEnum("media_kind", ["image", "video"]);
+export type MediaKind = (typeof mediaKind.enumValues)[number];
+
+/** A piece of work the Owner showcases, with its Case Study body in Markdown. */
+export const project = pgTable(
+  "project",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    /** The Case Study's address, /projects/<slug>: lowercase letters, digits and single dashes. */
+    slug: text().notNull().unique(),
+    title: text().notNull(),
+    summary: text().notNull().default(""),
+    coverUrl: text(),
+    coverKind: mediaKind(),
+    role: text().notNull().default(""),
+    year: integer(),
+    stack: jsonb().$type<string[]>().notNull().default([]),
+    liveUrl: text(),
+    sourceUrl: text(),
+    body: text().notNull().default(""),
+    status: projectStatus().notNull().default("draft"),
+    /** Visitors see Projects in ascending position. */
+    position: integer().notNull().default(0),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("project_slug_url_safe", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+    // A cover is a URL and its kind together, or neither.
+    check("project_cover_has_kind", sql`(${table.coverUrl} is null) = (${table.coverKind} is null)`),
+  ],
 );
 
 // Sign-in tables, in the shape better-auth expects (src/auth/auth.ts). Only

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptedHint, checkUpload, downloadUrl, isStoredFileUrl, isStoredProfileFileUrl, uploadTokenLimits } from "./upload-rules";
+import { acceptedHint, checkUpload, downloadUrl, isStoredFileUrl, isStoredUploadUrl, mediaKindOf, uploadTokenLimits } from "./upload-rules";
 
 const MB = 1024 * 1024;
 
@@ -107,11 +107,11 @@ describe("telling the Owner what each file may be", () => {
   });
 });
 
-describe("recognising a stored Profile file", () => {
+describe("recognising a stored upload", () => {
   const store = "https://abc123.public.blob.vercel-storage.com";
 
   it("recognises a photo uploaded as the Profile photo", () => {
-    expect(isStoredProfileFileUrl("photo", `${store}/profile/photo-x7Yz.png`)).toBe(true);
+    expect(isStoredUploadUrl("photo", `${store}/profile/photo-x7Yz.png`)).toBe(true);
   });
 
   it.each([
@@ -119,6 +119,54 @@ describe("recognising a stored Profile file", () => {
     ["a file stored for something else", "cv", `${store}/projects/cv.pdf`],
     ["a file on another site", "cv", "https://example.com/profile/cv.pdf"],
   ] as const)("does not recognise %s", (_, file, url) => {
-    expect(isStoredProfileFileUrl(file, url)).toBe(false);
+    expect(isStoredUploadUrl(file, url)).toBe(false);
+  });
+});
+
+describe("a Project cover", () => {
+  const store = "https://abc123.public.blob.vercel-storage.com";
+
+  it.each(["image/png", "image/webp", "video/mp4", "video/webm"])("may be a %s", (type) => {
+    expect(checkUpload("cover", { type, size: 5 * MB })).toEqual({ ok: true });
+  });
+
+  it("may not be a PDF, saying what is accepted", () => {
+    expect(checkUpload("cover", { type: "application/pdf", size: 1 * MB })).toEqual({
+      ok: false,
+      message: "Choose an image or a video: JPEG, PNG, WebP, AVIF, GIF, MP4 or WebM.",
+    });
+  });
+
+  it("is described for its field", () => {
+    expect(acceptedHint("cover")).toBe("JPEG, PNG, WebP, AVIF, GIF, MP4 or WebM, up to 20 MB.");
+  });
+
+  it("gets a token for images and videos, stored with the Projects", () => {
+    expect(
+      uploadTokenLimits("projects/cover.mp4", JSON.stringify({ use: "cover", type: "video/mp4", size: 1 * MB })),
+    ).toMatchObject({
+      ok: true,
+      limits: { allowedContentTypes: ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif", "video/mp4", "video/webm"] },
+    });
+  });
+
+  it("refuses a token for a cover stored with the Profile", () => {
+    expect(
+      uploadTokenLimits("profile/photo.png", JSON.stringify({ use: "cover", type: "image/png", size: 1 * MB })),
+    ).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    ["an image", "image/avif", "image"],
+    ["a video", "video/webm", "video"],
+    ["anything else", "application/pdf", null],
+  ] as const)("knows %s is shown as %s", (_, type, kind) => {
+    expect(mediaKindOf(type)).toBe(kind);
+  });
+
+  it("is recognised once stored as a cover, and not as anything else", () => {
+    expect(isStoredUploadUrl("cover", `${store}/projects/cover-x7Yz.mp4`)).toBe(true);
+    expect(isStoredUploadUrl("cover", `${store}/profile/photo-x7Yz.png`)).toBe(false);
+    expect(isStoredUploadUrl("photo", `${store}/projects/cover-x7Yz.png`)).toBe(false);
   });
 });

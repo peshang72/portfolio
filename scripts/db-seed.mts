@@ -1,5 +1,6 @@
 // Seeds starting content into an empty database: a Profile with the default
-// accent. Run with `pnpm db:seed`; running it again changes nothing.
+// accent, and the Owner's recent work as Draft Projects. Run with
+// `pnpm db:seed`; running it again changes nothing.
 import { createDb } from "../src/db/client.ts";
 import { seedContent } from "../src/content/seed.ts";
 
@@ -12,7 +13,7 @@ if (!url) {
 const db = createDb(url);
 try {
   await seedContent(db);
-  console.log("Seeded the Profile");
+  console.log("Seeded the Profile and the Draft Projects");
 } finally {
   await db.$client.end();
 }

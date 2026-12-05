@@ -6,10 +6,37 @@ import { appAuth } from "@/auth/auth";
 import { requireOwner, signInPath } from "@/auth/owner-session";
 import { ownerContent } from "./owner-content";
 import { profileUpdateFromForm } from "./profile-form-data";
+import { projectPath, projectsPath } from "./paths";
+import { projectInputFromForm } from "./project-form-data";
 import { del } from "@vercel/blob";
-import { NotOwnerError, type ProfileFile } from "@/content/content";
+import { NotOwnerError, ProjectNotFoundError, type Content, type ProfileFile } from "@/content/content";
 import type { ProfileErrors } from "@/content/profile-validation";
-import { isStoredFileUrl, isStoredProfileFileUrl, isUploadUse } from "@/media/upload-rules";
+import type { ProjectErrors } from "@/content/project-validation";
+import { isStoredFileUrl, isStoredUploadUrl, isUploadUse } from "@/media/upload-rules";
+
+/**
+ * Runs a write as the Owner. Anyone else is sent to sign-in; a Project that
+ * no longer exists (deleted in another tab) sends the Owner back to the list.
+ */
+async function asOwner<T>(write: (content: Content) => Promise<T>): Promise<T> {
+  const session = await requireOwner();
+  try {
+    return await write(ownerContent(session));
+  } catch (error) {
+    if (error instanceof NotOwnerError) redirect(signInPath);
+    if (error instanceof ProjectNotFoundError) redirect(projectsPath);
+    throw error;
+  }
+}
+
+/**
+ * Deletes a file nothing points at any more. If that fails, it is only an
+ * unused file in the store, so the save that freed it still stands.
+ */
+async function deleteStoredFile(url: string | null) {
+  if (!url || !isStoredFileUrl(url)) return;
+  await del(url).catch((error) => console.error("Could not delete an unused file:", error));
+}
 
 /** Starts a GitHub sign-in. better-auth sends a refused account back to sign-in with ?error=. */
 export async function signInWithGithub() {
@@ -33,14 +60,8 @@ export type SaveProfileState =
 
 /** Saves the Profile form. The content module refreshes the public pages on success. */
 export async function saveProfile(_previous: SaveProfileState, form: FormData): Promise<SaveProfileState> {
-  const session = await requireOwner();
-  try {
-    const result = await ownerContent(session).updateProfile(profileUpdateFromForm(form));
-    return result.ok ? { status: "saved", savedAt: Date.now() } : { status: "invalid", errors: result.errors };
-  } catch (error) {
-    if (error instanceof NotOwnerError) redirect(signInPath);
-    throw error;
-  }
+  const result = await asOwner((content) => content.updateProfile(profileUpdateFromForm(form)));
+  return result.ok ? { status: "saved", savedAt: Date.now() } : { status: "invalid", errors: result.errors };
 }
 
 export type SaveProfileFileResult = { ok: true } | { ok: false; message: string };
@@ -50,21 +71,49 @@ export type SaveProfileFileResult = { ok: true } | { ok: false; message: string 
  * Vercel Blob, then deletes the file it replaced.
  */
 export async function saveProfileFile(file: ProfileFile, url: string): Promise<SaveProfileFileResult> {
-  const session = await requireOwner();
-  if (!isUploadUse(file) || !isStoredProfileFileUrl(file, url)) {
+  if (!isUploadUse(file) || !isStoredUploadUrl(file, url)) {
     return { ok: false, message: "That upload did not finish. Try again." };
   }
-  let replaced: string | null;
-  try {
-    ({ replaced } = await ownerContent(session).replaceProfileFile(file, url));
-  } catch (error) {
-    if (error instanceof NotOwnerError) redirect(signInPath);
-    throw error;
-  }
-  // The Profile no longer points at the old file. If deleting it fails, it is
-  // only an unused file in the store, so the save still stands.
-  if (replaced && isStoredFileUrl(replaced)) {
-    await del(replaced).catch((error) => console.error("Could not delete the replaced file:", error));
-  }
+  const { replaced } = await asOwner((content) => content.replaceProfileFile(file, url));
+  await deleteStoredFile(replaced);
   return { ok: true };
+}
+
+export type SaveProjectState =
+  | { status: "idle" }
+  | { status: "saved"; savedAt: number; slug: string }
+  | { status: "invalid"; errors: ProjectErrors };
+
+/**
+ * Saves the Project form: creates a Draft when projectId is null, and then
+ * opens it for editing, or updates the Project. The content module refreshes
+ * the public pages on success.
+ */
+export async function saveProject(
+  projectId: number | null,
+  _previous: SaveProjectState,
+  form: FormData,
+): Promise<SaveProjectState> {
+  const input = projectInputFromForm(form);
+  if (projectId === null) {
+    const result = await asOwner((content) => content.createProject(input));
+    if (!result.ok) return { status: "invalid", errors: result.errors };
+    redirect(projectPath(result.id));
+  }
+  const result = await asOwner((content) => content.updateProject(projectId, input));
+  if (!result.ok) return { status: "invalid", errors: result.errors };
+  await deleteStoredFile(result.replacedCover);
+  return { status: "saved", savedAt: Date.now(), slug: result.slug };
+}
+
+/** Publishes a Project, or turns it back into a Draft. */
+export async function setProjectPublished(projectId: number, publish: boolean) {
+  await asOwner((content) => (publish ? content.publishProject(projectId) : content.unpublishProject(projectId)));
+}
+
+/** Deletes a Project and its cover, once the Owner has confirmed, and goes back to the list. */
+export async function deleteProject(projectId: number) {
+  const { deletedCover } = await asOwner((content) => content.deleteProject(projectId));
+  await deleteStoredFile(deletedCover);
+  redirect(projectsPath);
 }

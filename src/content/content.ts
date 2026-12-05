@@ -2,8 +2,11 @@
 // pages and admin actions both go through it; nothing else reads or writes
 // content tables.
 import type { Db } from "@/db/client";
-import { profile } from "@/db/schema";
+import { profile, type MediaKind, type project } from "@/db/schema";
+import { contentTags, type ContentTag } from "./content-tags";
 import { checkProfileUpdate, type ProfileErrors } from "./profile-validation";
+import type { ProjectErrors } from "./project-validation";
+import { ProjectNotFoundError, projectOperations } from "./projects";
 import type { Session } from "./session";
 
 /** The Owner's Profile, as every read returns it. */
@@ -18,12 +21,7 @@ export type ProfileUpdate = Pick<
 /** A write either saves, or explains each invalid field and saves nothing. */
 export type UpdateResult = { ok: true } | { ok: false; errors: ProfileErrors };
 
-/**
- * Cache tags for what public pages show. Reads that Visitors see are cached
- * under these, and a successful write refreshes its tag.
- */
-export const contentTags = { profile: "profile" } as const;
-export type ContentTag = (typeof contentTags)[keyof typeof contentTags];
+export { contentTags, type ContentTag };
 
 /** A write was asked for by someone other than the Owner. */
 export class NotOwnerError extends Error {
@@ -43,7 +41,7 @@ export type ContentOptions = {
   refresh: (tag: ContentTag) => void;
 };
 
-export type Content = {
+export type Content = ProjectOperations & {
   /** The Owner's Profile, or null before one has been seeded. */
   getProfile(): Promise<Profile | null>;
   /**
@@ -61,6 +59,79 @@ export type Content = {
   replaceProfileFile(file: ProfileFile, url: string): Promise<{ replaced: string | null }>;
 };
 
+/** A Project, as every read returns it. */
+export type Project = typeof project.$inferSelect;
+
+/** A Project's cover: an uploaded image or video. */
+export type ProjectCover = { url: string; kind: MediaKind };
+
+/** Every field of a Project the Owner fills in. A blank slug is made from the title. */
+export type ProjectInput = Pick<Project, "title" | "slug" | "summary" | "role" | "year" | "stack" | "liveUrl" | "sourceUrl" | "body"> & {
+  cover: ProjectCover | null;
+};
+
+/** Creating a Project either saves it, or explains each invalid field and saves nothing. */
+export type ProjectSaveResult = { ok: true; id: number; slug: string } | { ok: false; errors: ProjectErrors };
+
+/**
+ * Updating a Project likewise. A saved update hands back the cover it
+ * replaced, if any, so the caller can delete that file.
+ */
+export type ProjectUpdateResult =
+  | { ok: true; id: number; slug: string; replacedCover: string | null }
+  | { ok: false; errors: ProjectErrors };
+
+export type ProjectOperations = {
+  /** Published Projects, in the Owner's order. Drafts are never among them. */
+  listPublishedProjects(): Promise<Project[]>;
+  /** The Published Project with this slug, or null for a Draft or an unknown slug. */
+  getPublishedProject(slug: string): Promise<Project | null>;
+  /**
+   * Create a Project as a Draft, after every other Project: only the Owner
+   * may. Refuses a slug another Project already has.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  createProject(input: ProjectInput): Promise<ProjectSaveResult>;
+  /**
+   * Every Project, Drafts included, in the Owner's order: only the Owner may read them.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  listProjects(): Promise<Project[]>;
+  /**
+   * Any Project, Draft or not, or null when there is no such Project: only the Owner may read it.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  getProject(id: number): Promise<Project | null>;
+  /**
+   * Save every field of a Project, keeping its status: only the Owner may.
+   * Refuses a slug another Project already has.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws ProjectNotFoundError when there is no such Project.
+   */
+  updateProject(id: number, input: ProjectInput): Promise<ProjectUpdateResult>;
+  /**
+   * Delete a Project for good: only the Owner may, and admin asks them to
+   * confirm first. Hands back its cover, if any, so the caller can delete that file.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws ProjectNotFoundError when there is no such Project.
+   */
+  deleteProject(id: number): Promise<{ deletedCover: string | null }>;
+  /**
+   * Publish a Project, so Visitors see it: only the Owner may.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws ProjectNotFoundError when there is no such Project.
+   */
+  publishProject(id: number): Promise<void>;
+  /**
+   * Turn a Project back into a Draft, hiding it from Visitors: only the Owner may.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws ProjectNotFoundError when there is no such Project.
+   */
+  unpublishProject(id: number): Promise<void>;
+};
+
+export { ProjectNotFoundError };
+
 /** The files on the Profile: the Owner's photo and CV. */
 export type ProfileFile = "photo" | "cv";
 
@@ -72,6 +143,8 @@ export function createContent({ db, session, ownerGithubAccountId, refresh }: Co
   }
 
   return {
+    ...projectOperations({ db, assertOwner, refresh }),
+
     async updateProfile(update) {
       assertOwner();
       const checked = checkProfileUpdate(update);

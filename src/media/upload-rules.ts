@@ -3,6 +3,7 @@
 // through the limits written into each upload token.
 
 import type { ProfileFile } from "@/content/content";
+import type { MediaKind } from "@/db/schema";
 
 const MB = 1024 * 1024;
 
@@ -15,37 +16,46 @@ const formats = {
     types: { "image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WebP", "image/avif": "AVIF", "image/gif": "GIF" },
     ask: "an image",
   },
-  // Issue #4 asks the upload flow to take video; Project media will be its first use.
   video: { types: { "video/mp4": "MP4", "video/webm": "WebM" }, ask: "a video" },
   pdf: { types: { "application/pdf": "PDF" }, ask: "a PDF" },
 } as const;
 
 type FileFormat = keyof typeof formats;
 
-/** The format each of the Profile's files must be. */
-const formatOf = { photo: "image", cv: "pdf" } as const satisfies Record<ProfileFile, FileFormat>;
+/** What each use may be, and where it is stored. A Project's cover may be an image or a video. */
+const uses = {
+  photo: { formats: ["image"], path: "profile/photo" },
+  cv: { formats: ["pdf"], path: "profile/cv" },
+  cover: { formats: ["image", "video"], path: "projects/cover" },
+} as const satisfies Record<ProfileFile | "cover", { formats: FileFormat[]; path: string }>;
 
-/** What an upload is for. So far, only the Profile's files. */
-export type UploadUse = ProfileFile;
+/** What an upload is for: one of the Profile's files, or a Project's cover. */
+export type UploadUse = keyof typeof uses;
 
 export function isUploadUse(value: unknown): value is UploadUse {
-  return typeof value === "string" && Object.hasOwn(formatOf, value);
+  return typeof value === "string" && Object.hasOwn(uses, value);
 }
+
+const typesOf = (format: FileFormat): Record<string, string> => formats[format].types;
 
 /** The media types accepted for a use. */
 export function acceptedTypes(use: UploadUse): string[] {
-  return Object.keys(formats[formatOf[use]].types);
+  return uses[use].formats.flatMap((format) => Object.keys(typesOf(format)));
 }
 
-/** The accepted formats' names, as a list a person reads: "JPEG, PNG or GIF". */
+/** A list as a person reads it: "JPEG, PNG or GIF". */
+function orList(items: readonly string[]): string {
+  return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
+}
+
+/** The accepted formats' names: "JPEG, PNG or GIF". */
 function formatNames(use: UploadUse): string {
-  const names = Object.values(formats[formatOf[use]].types) as string[];
-  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+  return orList(uses[use].formats.flatMap((format) => Object.values(typesOf(format))));
 }
 
 function askFor(use: UploadUse): string {
-  const { ask, types } = formats[formatOf[use]];
-  return Object.keys(types).length === 1 ? `Choose ${ask}.` : `Choose ${ask}: ${formatNames(use)}.`;
+  const ask = orList(uses[use].formats.map((format) => formats[format].ask));
+  return acceptedTypes(use).length === 1 ? `Choose ${ask}.` : `Choose ${ask}: ${formatNames(use)}.`;
 }
 
 /** What a use accepts, for the hint beside its field. */
@@ -55,7 +65,14 @@ export function acceptedHint(use: UploadUse): string {
 
 /** Where an upload for a use is stored. The token route lets Vercel Blob add a random suffix. */
 export function uploadPath(use: UploadUse, extension: string): string {
-  return `profile/${use}${extension}`;
+  return `${uses[use].path}${extension}`;
+}
+
+/** How a file of this media type is shown: as an image, as a video, or (null) not at all. */
+export function mediaKindOf(type: string): MediaKind | null {
+  if (Object.hasOwn(formats.image.types, type)) return "image";
+  if (Object.hasOwn(formats.video.types, type)) return "video";
+  return null;
 }
 
 export type UploadCheck = { ok: true } | { ok: false; message: string };
@@ -129,12 +146,12 @@ export function isStoredFileUrl(url: string): boolean {
 }
 
 /**
- * Whether a URL is a stored file uploaded as this Profile file: what the
- * Owner may save as the photo or CV. Its path shows what it was uploaded for,
- * and that upload's token only allowed that use's formats.
+ * Whether a URL is a stored file uploaded for this use: what the Owner may
+ * save as the photo, the CV or a cover. Its path shows what it was uploaded
+ * for, and that upload's token only allowed that use's formats.
  */
-export function isStoredProfileFileUrl(file: ProfileFile, url: string): boolean {
-  return isStoredFileUrl(url) && new URL(url).pathname.startsWith(`/${uploadPath(file, "")}`);
+export function isStoredUploadUrl(use: UploadUse, url: string): boolean {
+  return isStoredFileUrl(url) && new URL(url).pathname.startsWith(`/${uploadPath(use, "")}`);
 }
 
 /** A link that downloads a stored file rather than opening it. Other links are left as they are. */

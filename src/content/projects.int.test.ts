@@ -1,0 +1,329 @@
+import { describe, expect, it, vi } from "vitest";
+import { contentTags, NotOwnerError, ProjectNotFoundError, type Content, type ProjectInput } from "./content";
+import { testDb } from "@/db/testing";
+import { seedContent } from "./seed";
+import { asOtherAccount, asOwner, asVisitor } from "./test-content";
+
+/** A complete Project as the Owner fills in the form; tests override what they are about. */
+const input = (overrides: Partial<ProjectInput> = {}): ProjectInput => ({
+  title: "Hair Salon",
+  slug: "",
+  summary: "Online booking for salons.",
+  cover: null,
+  role: "Solo developer",
+  year: 2026,
+  stack: ["Next.js", "Postgres"],
+  liveUrl: "https://salon.example.com",
+  sourceUrl: null,
+  body: "## The problem\n\nPhone bookings.",
+  ...overrides,
+});
+
+/** Creates a Project as the Owner and hands back its id, failing the test if it was refused. */
+async function created(overrides: Partial<ProjectInput> = {}) {
+  const result = await asOwner().createProject(input(overrides));
+  if (!result.ok) throw new Error(`Expected the Project to be created: ${JSON.stringify(result.errors)}`);
+  return result;
+}
+
+describe("a Draft", () => {
+  it("is never in any Visitor read", async () => {
+    const { slug } = await created();
+
+    expect(await asVisitor().listPublishedProjects()).toEqual([]);
+    expect(await asVisitor().getPublishedProject(slug)).toBeNull();
+  });
+});
+
+describe("the slug", () => {
+  it("is made from the title when left blank", async () => {
+    expect(await created({ title: "  Café Chess: Analyzer!  ", slug: "" })).toMatchObject({ slug: "cafe-chess-analyzer" });
+  });
+
+  it("is the Owner's own when typed, made URL-safe", async () => {
+    expect(await created({ title: "Hair Salon", slug: "My Salon App" })).toMatchObject({ slug: "my-salon-app" });
+  });
+
+  it("is refused on create when another Project has it, and nothing is saved", async () => {
+    await created({ title: "Hair Salon" });
+
+    const result = await asOwner().createProject(input({ title: "Something else", slug: "hair-salon" }));
+
+    expect(result).toEqual({ ok: false, errors: { slug: expect.stringMatching(/already/) } });
+    expect(await asOwner().listProjects()).toHaveLength(1);
+  });
+
+  it("is refused on create when the title would make one another Project has", async () => {
+    await created({ title: "Hair Salon" });
+
+    expect(await asOwner().createProject(input({ title: "Hair  salon" }))).toMatchObject({
+      ok: false,
+      errors: { slug: expect.any(String) },
+    });
+  });
+
+  it("is refused when it has no letters or digits", async () => {
+    expect(await asOwner().createProject(input({ title: "!!!", slug: "" }))).toMatchObject({
+      ok: false,
+      errors: { slug: expect.any(String) },
+    });
+  });
+});
+
+describe("updating a Project", () => {
+  it("saves every field, and the Owner reads it back by id", async () => {
+    const { id } = await created();
+    const changed = input({
+      title: "Salon Booking",
+      slug: "salon-booking",
+      summary: "Bookings for every salon.",
+      role: "Lead developer",
+      year: 2025,
+      stack: ["Next.js", "Drizzle"],
+      liveUrl: null,
+      sourceUrl: "https://github.com/example/salon",
+      body: "Rewritten.",
+    });
+
+    expect(await asOwner().updateProject(id, changed)).toEqual({ ok: true, id, slug: "salon-booking", replacedCover: null });
+
+    expect(await asOwner().getProject(id)).toMatchObject({
+      title: "Salon Booking",
+      slug: "salon-booking",
+      summary: "Bookings for every salon.",
+      role: "Lead developer",
+      year: 2025,
+      stack: ["Next.js", "Drizzle"],
+      liveUrl: null,
+      sourceUrl: "https://github.com/example/salon",
+      body: "Rewritten.",
+      coverUrl: null,
+      status: "draft",
+    });
+  });
+
+  it("keeps its own slug without calling it taken", async () => {
+    const { id } = await created({ title: "Hair Salon" });
+
+    expect(await asOwner().updateProject(id, input({ title: "Hair Salon", summary: "New." }))).toMatchObject({ ok: true });
+  });
+
+  it("refuses a slug another Project has, and saves nothing", async () => {
+    await created({ title: "Hair Salon" });
+    const { id } = await created({ title: "Octa site" });
+
+    const result = await asOwner().updateProject(id, input({ title: "Octa", slug: "hair-salon" }));
+
+    expect(result).toEqual({ ok: false, errors: { slug: expect.stringMatching(/already/) } });
+    expect(await asOwner().getProject(id)).toMatchObject({ title: "Octa site", slug: "octa-site" });
+  });
+
+  it("explains every invalid field, and saves nothing", async () => {
+    const { id } = await created();
+
+    const result = await asOwner().updateProject(
+      id,
+      input({ title: " ", year: 1066, liveUrl: "javascript:alert(1)", sourceUrl: "github.com/me" }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      errors: { title: expect.any(String), slug: expect.any(String), year: expect.any(String), liveUrl: expect.any(String), sourceUrl: expect.any(String) },
+    });
+    expect(await asOwner().getProject(id)).toMatchObject({ title: "Hair Salon" });
+  });
+
+  it("moves a Published Project's Case Study to its new slug", async () => {
+    const { id } = await created({ title: "Hair Salon" });
+    await asOwner().publishProject(id);
+
+    await asOwner().updateProject(id, input({ slug: "salon" }));
+
+    expect(await asVisitor().getPublishedProject("hair-salon")).toBeNull();
+    expect(await asVisitor().getPublishedProject("salon")).toMatchObject({ status: "published" });
+  });
+
+  it("fails for a Project that does not exist", async () => {
+    await expect(asOwner().updateProject(999, input())).rejects.toThrow(ProjectNotFoundError);
+    expect(await asOwner().getProject(999)).toBeNull();
+  });
+});
+
+describe("deleting a Project", () => {
+  it("removes it for the Owner and for Visitors", async () => {
+    const { id, slug } = await created();
+    await asOwner().publishProject(id);
+
+    expect(await asOwner().deleteProject(id)).toEqual({ deletedCover: null });
+
+    expect(await asOwner().getProject(id)).toBeNull();
+    expect(await asVisitor().getPublishedProject(slug)).toBeNull();
+    expect(await asVisitor().listPublishedProjects()).toEqual([]);
+  });
+
+  it("frees its slug for another Project", async () => {
+    const { id } = await created({ title: "Hair Salon" });
+    await asOwner().deleteProject(id);
+
+    expect(await created({ title: "Hair Salon" })).toMatchObject({ slug: "hair-salon" });
+  });
+
+  it("fails for a Project that does not exist", async () => {
+    await expect(asOwner().deleteProject(999)).rejects.toThrow(ProjectNotFoundError);
+  });
+});
+
+describe("a Project's cover", () => {
+  const store = "https://abc123.public.blob.vercel-storage.com";
+  const image = { url: `${store}/projects/cover-a1.png`, kind: "image" } as const;
+  const video = { url: `${store}/projects/cover-b2.mp4`, kind: "video" } as const;
+
+  it("is shown to Visitors with its kind", async () => {
+    const { id, slug } = await created({ cover: video });
+    await asOwner().publishProject(id);
+
+    expect(await asVisitor().getPublishedProject(slug)).toMatchObject({ coverUrl: video.url, coverKind: "video" });
+  });
+
+  it("is refused unless it was uploaded as a cover", async () => {
+    for (const url of [`${store}/profile/photo-a1.png`, "https://example.com/projects/cover.png"]) {
+      expect(await asOwner().createProject(input({ cover: { url, kind: "image" } }))).toMatchObject({
+        ok: false,
+        errors: { cover: expect.any(String) },
+      });
+    }
+  });
+
+  it("hands back the cover it replaced, so the file can be deleted", async () => {
+    const { id } = await created({ cover: image });
+
+    expect(await asOwner().updateProject(id, input({ cover: video }))).toMatchObject({ replacedCover: image.url });
+    expect(await asOwner().updateProject(id, input({ cover: video }))).toMatchObject({ replacedCover: null });
+    expect(await asOwner().updateProject(id, input({ cover: null }))).toMatchObject({ replacedCover: video.url });
+  });
+
+  it("is handed back when its Project is deleted", async () => {
+    const { id } = await created({ cover: image });
+
+    expect(await asOwner().deleteProject(id)).toEqual({ deletedCover: image.url });
+  });
+});
+
+const sessionsThatAreNotTheOwner = [
+  ["a Visitor, with no session", asVisitor],
+  ["any GitHub account but the Owner's", asOtherAccount],
+] as const;
+
+describe("only the Owner", () => {
+  /** Every write, run against an existing Project. */
+  const writes: [string, (content: Content, id: number) => Promise<unknown>][] = [
+    ["create a Project", (content) => content.createProject(input({ title: "Another" }))],
+    ["update a Project", (content, id) => content.updateProject(id, input({ title: "Changed" }))],
+    ["delete a Project", (content, id) => content.deleteProject(id)],
+    ["publish a Project", (content, id) => content.publishProject(id)],
+    ["unpublish a Project", (content, id) => content.unpublishProject(id)],
+  ];
+
+  describe.each(sessionsThatAreNotTheOwner)("for %s", (_, contentAs) => {
+    it.each(writes)("can %s: it is refused, changing and refreshing nothing", async (_, write) => {
+      const { id } = await created();
+      await asOwner().publishProject(id);
+      const before = await asOwner().listProjects();
+      const refresh = vi.fn();
+
+      await expect(write(contentAs({ refresh }), id)).rejects.toThrow(NotOwnerError);
+
+      expect(await asOwner().listProjects()).toEqual(before);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("can read Drafts: it is refused", async () => {
+      const { id } = await created();
+
+      await expect(contentAs().listProjects()).rejects.toThrow(NotOwnerError);
+      await expect(contentAs().getProject(id)).rejects.toThrow(NotOwnerError);
+    });
+  });
+
+  it.each(writes)("can %s, and it refreshes the public Projects pages once", async (_, write) => {
+    const { id } = await created();
+    const refresh = vi.fn();
+
+    await write(asOwner({ refresh }), id);
+
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(contentTags.projects);
+  });
+
+  it("refreshes nothing when a create or update is refused for invalid fields", async () => {
+    const { id } = await created();
+    const refresh = vi.fn();
+
+    await asOwner({ refresh }).createProject(input({ title: "" }));
+    await asOwner({ refresh }).updateProject(id, input({ year: 3000 }));
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("publishing and unpublishing", () => {
+  it("shows a Published Project to Visitors, in the list and by its slug", async () => {
+    const { id, slug } = await created({ title: "Hair Salon" });
+
+    await asOwner().publishProject(id);
+
+    expect(await asVisitor().listPublishedProjects()).toMatchObject([{ slug: "hair-salon", title: "Hair Salon" }]);
+    expect(await asVisitor().getPublishedProject(slug)).toMatchObject({
+      title: "Hair Salon",
+      summary: "Online booking for salons.",
+      role: "Solo developer",
+      year: 2026,
+      stack: ["Next.js", "Postgres"],
+      liveUrl: "https://salon.example.com",
+      sourceUrl: null,
+      body: "## The problem\n\nPhone bookings.",
+      status: "published",
+    });
+  });
+
+  it("hides an unpublished Project from Visitors again", async () => {
+    const { id, slug } = await created();
+    await asOwner().publishProject(id);
+
+    await asOwner().unpublishProject(id);
+
+    expect(await asVisitor().listPublishedProjects()).toEqual([]);
+    expect(await asVisitor().getPublishedProject(slug)).toBeNull();
+  });
+
+  it("lists Published Projects in the order they were created, leaving Drafts out", async () => {
+    const first = await created({ title: "Hair Salon" });
+    await created({ title: "Octa site" });
+    const third = await created({ title: "Chess Analyzer" });
+    await asOwner().publishProject(third.id);
+    await asOwner().publishProject(first.id);
+
+    const titles = (await asVisitor().listPublishedProjects()).map((p) => p.title);
+
+    expect(titles).toEqual(["Hair Salon", "Chess Analyzer"]);
+  });
+
+  it("fails for a Project that does not exist", async () => {
+    await expect(asOwner().publishProject(999)).rejects.toThrow(ProjectNotFoundError);
+    await expect(asOwner().unpublishProject(999)).rejects.toThrow(ProjectNotFoundError);
+  });
+});
+
+describe("the seed", () => {
+  it("adds Hair-Salon, octa-site and Chess-Analyzer as Drafts, once", async () => {
+    await seedContent(testDb);
+    await seedContent(testDb);
+
+    const projects = await asOwner().listProjects();
+    expect(projects.map(({ slug, status }) => ({ slug, status }))).toEqual([
+      { slug: "hair-salon", status: "draft" },
+      { slug: "octa-site", status: "draft" },
+      { slug: "chess-analyzer", status: "draft" },
+    ]);
+    expect(await asVisitor().listPublishedProjects()).toEqual([]);
+  });
+});

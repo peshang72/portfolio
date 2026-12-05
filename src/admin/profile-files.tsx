@@ -1,12 +1,12 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import type { Profile, ProfileFile } from "@/content/content";
-import { acceptedHint, acceptedTypes, checkUpload, isStoredFileUrl, uploadPath, type UploadRequest } from "@/media/upload-rules";
+import { acceptedHint, acceptedTypes, isStoredFileUrl } from "@/media/upload-rules";
 import { saveProfileFile } from "./actions";
+import { uploadFile } from "./upload-file";
 
 type Status =
   | { state: "idle" }
@@ -14,22 +14,6 @@ type Status =
   | { state: "saving" }
   | { state: "saved" }
   | { state: "refused"; message: string };
-
-const uploadUrl = "/api/media/upload";
-// Vercel recommends uploading files this large in parts, which also retries failed parts.
-const multipartFrom = 8 * 1024 * 1024; // 8 MB
-
-/**
- * Turns a failed upload into a message the Owner can act on. Files of the
- * wrong type or size never get this far: the same check ran before sending.
- */
-function uploadFailure(error: unknown): string {
-  // The SDK reports any refusal from the token route this way, without its reason.
-  if (error instanceof Error && /client token/.test(error.message)) {
-    return "The upload could not start and nothing was saved. If you have been signed out, reload the page and sign in again.";
-  }
-  return "The upload failed and nothing was saved. Check your connection and try again.";
-}
 
 function StatusLine({ status, savedText }: { status: Status; savedText: string }) {
   switch (status.state) {
@@ -66,28 +50,13 @@ function FileField({
   const busy = status.state === "uploading" || status.state === "saving";
 
   async function uploadAndSave(file: File) {
-    const check = checkUpload(use, file);
-    if (!check.ok) {
-      setStatus({ state: "refused", message: check.message });
-      return;
-    }
     setStatus({ state: "uploading", percentage: 0 });
-    const extension = file.name.includes(".") ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase() : "";
-    const request: UploadRequest = { use, type: file.type, size: file.size };
-    let url: string;
-    try {
-      ({ url } = await upload(uploadPath(use, extension), file, {
-        access: "public",
-        handleUploadUrl: uploadUrl,
-        clientPayload: JSON.stringify(request),
-        contentType: file.type,
-        multipart: file.size >= multipartFrom,
-        onUploadProgress: ({ percentage }) => setStatus({ state: "uploading", percentage }),
-      }));
-    } catch (error) {
-      setStatus({ state: "refused", message: uploadFailure(error) });
+    const uploaded = await uploadFile(use, file, (percentage) => setStatus({ state: "uploading", percentage }));
+    if (!uploaded.ok) {
+      setStatus({ state: "refused", message: uploaded.message });
       return;
     }
+    const { url } = uploaded;
     setStatus({ state: "saving" });
     const saved = await saveProfileFile(use, url);
     if (!saved.ok) {

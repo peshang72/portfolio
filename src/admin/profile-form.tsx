@@ -1,54 +1,17 @@
 "use client";
 
-import { useActionState, useId, useState, type ReactNode } from "react";
+import { useActionState, useState } from "react";
 import type { Profile } from "@/content/content";
 import type { ProfileErrors } from "@/content/profile-validation";
 import { accentContrast } from "@/site/contrast";
 import { saveProfile, type SaveProfileState } from "./actions";
+import { Field, inputBase, inputClass } from "./form-field";
 import { profileFields } from "./profile-form-data";
 
 type Values = Pick<Profile, "name" | "role" | "bio" | "heroText" | "email" | "accentColour"> & {
   whatsappNumber: string;
 };
 type LinkRow = { key: number; label: string; url: string };
-
-// Sizing is left to each use, so Tailwind width classes never fight.
-const inputBase =
-  "rounded-xl border border-hairline bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted/60 focus:border-accent/60 focus:outline-none aria-[invalid=true]:border-red-400/60";
-const inputClass = `${inputBase} mt-2 block w-full`;
-
-function Field({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  error?: string;
-  children: (props: { id: string; "aria-describedby"?: string; "aria-invalid"?: boolean }) => ReactNode;
-}) {
-  const id = useId();
-  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
-  return (
-    <div>
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-muted">
-          {hint}
-        </p>
-      )}
-      {children({ id, "aria-describedby": described, "aria-invalid": error ? true : undefined })}
-      {error && (
-        <p id={`${id}-error`} className="mt-1.5 text-xs text-red-300">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 /** The accent colour field, warning when the colour is hard to read on the dark background. */
 function AccentField({ value, onChange, error }: { value: string; onChange: (value: string) => void; error?: string }) {

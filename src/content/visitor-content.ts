@@ -2,13 +2,30 @@ import { cacheTag } from "next/cache";
 import { appDb } from "@/db/app-db";
 import { contentTags, createContent } from "./content";
 
-/**
- * The Profile as Visitors see it. It is cached, so public pages render
- * statically, and the Owner saving the Profile refreshes it (ADR 0001).
- */
+// What Visitors see. Every read is cached, so public pages render statically,
+// and the Owner's writes refresh them by tag (ADR 0001).
+
+/** Visitors never write, so there is no Owner to recognise and nothing to refresh. */
+const visitorContent = () =>
+  createContent({ db: appDb(), session: null, ownerGithubAccountId: "", refresh: () => {} });
+
+/** The Owner's Profile. */
 export async function visitorProfile() {
   "use cache";
   cacheTag(contentTags.profile);
-  // Visitors never write, so there is no Owner to recognise and nothing to refresh.
-  return createContent({ db: appDb(), session: null, ownerGithubAccountId: "", refresh: () => {} }).getProfile();
+  return visitorContent().getProfile();
+}
+
+/** Published Projects, in the Owner's order. */
+export async function visitorProjects() {
+  "use cache";
+  cacheTag(contentTags.projects);
+  return visitorContent().listPublishedProjects();
+}
+
+/** The Published Project with this slug, or null for a Draft or an unknown slug. */
+export async function visitorProject(slug: string) {
+  "use cache";
+  cacheTag(contentTags.projects);
+  return visitorContent().getPublishedProject(slug);
 }

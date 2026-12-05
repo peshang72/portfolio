@@ -9,7 +9,7 @@ pnpm install
 cp .env.example .env
 pnpm db:up        # Postgres 18 in Docker, on port 5434
 pnpm db:migrate   # migrates the dev and test databases
-pnpm db:seed      # a starting Profile with the default accent
+pnpm db:seed      # a starting Profile, and three Draft Projects
 pnpm dev
 ```
 
