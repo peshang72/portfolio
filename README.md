@@ -23,6 +23,10 @@ Only the Owner can sign in, with GitHub. Fill in the sign-in settings in `.env` 
 
 In production, use a separate OAuth app whose callback URL is on the production domain.
 
+## Uploading files
+
+The Profile photo and CV are uploaded from `/admin` straight to Vercel Blob. Create a Blob store with **public** access (Vercel → Storage → Blob) and connect it to the project: Vercel then sets `BLOB_READ_WRITE_TOKEN` in production. For local development, copy that token into `.env` too (`vercel env pull` does it). Uploads go to the real store, even from localhost.
+
 ## Checks
 
 ```sh

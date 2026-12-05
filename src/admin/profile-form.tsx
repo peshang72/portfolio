@@ -181,7 +181,7 @@ export function ProfileForm({ profile }: { profile: Profile }) {
   });
 
   return (
-    <form action={formAction} className="mt-10 space-y-6" noValidate>
+    <form action={formAction} className="mt-6 space-y-6" noValidate>
       <section className="glass space-y-5 rounded-[2rem] p-6 sm:p-8">
         <Field label="Name" error={errors.name}>
           {(props) => <input {...props} {...bind("name")} autoComplete="name" className={inputClass} />}

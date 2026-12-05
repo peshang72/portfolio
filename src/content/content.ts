@@ -52,7 +52,19 @@ export type Content = {
    * @throws NotOwnerError when the session is not the Owner's.
    */
   updateProfile(update: ProfileUpdate): Promise<UpdateResult>;
+  /**
+   * Point the Profile's photo or CV at a newly uploaded file: only the Owner
+   * may. Refreshes the public pages, and hands back the URL it replaced, if
+   * any, so the caller can delete that file.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  replaceProfileFile(file: ProfileFile, url: string): Promise<{ replaced: string | null }>;
 };
+
+/** The files on the Profile: the Owner's photo and CV. */
+export type ProfileFile = "photo" | "cv";
+
+const profileFileColumns = { photo: "photoUrl", cv: "cvUrl" } as const satisfies Record<ProfileFile, keyof Profile>;
 
 export function createContent({ db, session, ownerGithubAccountId, refresh }: ContentOptions): Content {
   function assertOwner() {
@@ -71,6 +83,21 @@ export function createContent({ db, session, ownerGithubAccountId, refresh }: Co
       if (saved.length === 0) throw new Error("There is no Profile to update yet: run `pnpm db:seed`.");
       refresh(contentTags.profile);
       return { ok: true };
+    },
+
+    async replaceProfileFile(file, url) {
+      assertOwner();
+      const column = profileFileColumns[file];
+      // Locked, so two uploads close together each hand back a different old file.
+      const replaced = await db.transaction(async (tx) => {
+        const [current] = await tx.select({ url: profile[column] }).from(profile).for("update");
+        if (!current) return undefined;
+        await tx.update(profile).set({ [column]: url, updatedAt: new Date() });
+        return current.url;
+      });
+      if (replaced === undefined) throw new Error("There is no Profile to update yet: run `pnpm db:seed`.");
+      refresh(contentTags.profile);
+      return { replaced };
     },
 
     async getProfile() {

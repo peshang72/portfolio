@@ -118,3 +118,57 @@ describe("update the Profile", () => {
     expect(await asVisitor().getProfile()).toMatchObject({ name: "Peshang", whatsappNumber: null });
   });
 });
+
+describe("replace the Profile photo or CV", () => {
+  const photo = "https://store.public.blob.vercel-storage.com/profile/photo-a1.png";
+  const newPhoto = "https://store.public.blob.vercel-storage.com/profile/photo-b2.png";
+  const cv = "https://store.public.blob.vercel-storage.com/profile/cv-a1.pdf";
+
+  it("saves the Owner's first photo and CV, and Visitors see them", async () => {
+    await seedContent(testDb);
+
+    expect(await asOwner().replaceProfileFile("photo", photo)).toEqual({ replaced: null });
+    expect(await asOwner().replaceProfileFile("cv", cv)).toEqual({ replaced: null });
+
+    expect(await asVisitor().getProfile()).toMatchObject({ photoUrl: photo, cvUrl: cv });
+  });
+
+  it("replaces the photo, handing back the one it replaced, and leaves the CV alone", async () => {
+    await seedContent(testDb);
+    await asOwner().replaceProfileFile("photo", photo);
+    await asOwner().replaceProfileFile("cv", cv);
+
+    expect(await asOwner().replaceProfileFile("photo", newPhoto)).toEqual({ replaced: photo });
+
+    expect(await asVisitor().getProfile()).toMatchObject({ photoUrl: newPhoto, cvUrl: cv });
+  });
+
+  it.each([
+    ["a Visitor, with no session", asVisitor],
+    ["any GitHub account but the Owner's", asOtherAccount],
+  ])("is refused for %s, and the Profile is unchanged", async (_, contentAs) => {
+    await seedContent(testDb);
+
+    await expect(contentAs().replaceProfileFile("photo", photo)).rejects.toThrow(NotOwnerError);
+
+    expect(await asVisitor().getProfile()).toMatchObject({ photoUrl: null });
+  });
+
+  it("refreshes the public pages that show the Profile, only once it is saved", async () => {
+    await seedContent(testDb);
+    const refresh = vi.fn();
+
+    await asOtherAccount({ refresh }).replaceProfileFile("cv", cv).catch(() => {});
+    expect(refresh).not.toHaveBeenCalled();
+
+    await asOwner({ refresh }).replaceProfileFile("cv", cv);
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(contentTags.profile);
+  });
+
+  it("fails, refreshing nothing, before a Profile has been seeded", async () => {
+    const refresh = vi.fn();
+
+    await expect(asOwner({ refresh }).replaceProfileFile("photo", photo)).rejects.toThrow(/no Profile/);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});

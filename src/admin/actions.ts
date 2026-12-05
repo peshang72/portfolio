@@ -6,8 +6,10 @@ import { appAuth } from "@/auth/auth";
 import { requireOwner, signInPath } from "@/auth/owner-session";
 import { ownerContent } from "./owner-content";
 import { profileUpdateFromForm } from "./profile-form-data";
-import { NotOwnerError } from "@/content/content";
+import { del } from "@vercel/blob";
+import { NotOwnerError, type ProfileFile } from "@/content/content";
 import type { ProfileErrors } from "@/content/profile-validation";
+import { isStoredFileUrl, isStoredProfileFileUrl, isUploadUse } from "@/media/upload-rules";
 
 /** Starts a GitHub sign-in. better-auth sends a refused account back to sign-in with ?error=. */
 export async function signInWithGithub() {
@@ -39,4 +41,30 @@ export async function saveProfile(_previous: SaveProfileState, form: FormData): 
     if (error instanceof NotOwnerError) redirect(signInPath);
     throw error;
   }
+}
+
+export type SaveProfileFileResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Points the Profile's photo or CV at a file the Owner has just uploaded to
+ * Vercel Blob, then deletes the file it replaced.
+ */
+export async function saveProfileFile(file: ProfileFile, url: string): Promise<SaveProfileFileResult> {
+  const session = await requireOwner();
+  if (!isUploadUse(file) || !isStoredProfileFileUrl(file, url)) {
+    return { ok: false, message: "That upload did not finish. Try again." };
+  }
+  let replaced: string | null;
+  try {
+    ({ replaced } = await ownerContent(session).replaceProfileFile(file, url));
+  } catch (error) {
+    if (error instanceof NotOwnerError) redirect(signInPath);
+    throw error;
+  }
+  // The Profile no longer points at the old file. If deleting it fails, it is
+  // only an unused file in the store, so the save still stands.
+  if (replaced && isStoredFileUrl(replaced)) {
+    await del(replaced).catch((error) => console.error("Could not delete the replaced file:", error));
+  }
+  return { ok: true };
 }

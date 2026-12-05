@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { signOut } from "@/admin/actions";
 import { ownerContent } from "@/admin/owner-content";
+import { ProfileFiles } from "@/admin/profile-files";
 import { ProfileForm } from "@/admin/profile-form";
 import { requireOwner } from "@/auth/owner-session";
 
@@ -44,7 +45,10 @@ async function OwnerProfile() {
         </div>
       </header>
       {profile ? (
-        <ProfileForm profile={profile} />
+        <>
+          <ProfileFiles profile={profile} />
+          <ProfileForm profile={profile} />
+        </>
       ) : (
         <p className="mt-10 text-sm text-muted">There is no Profile yet: run `pnpm db:seed`.</p>
       )}

@@ -1,13 +1,30 @@
+import Image from "next/image";
 import type { Profile } from "@/content/content";
+import { downloadUrl, isStoredFileUrl } from "@/media/upload-rules";
+
+const photoSizes = { large: 112, small: 44 } as const;
 
 /** The Owner's photo, or their initials until a photo is uploaded. */
 function Photo({ profile, size }: { profile: Profile; size: "large" | "small" }) {
+  const box = size === "large" ? "size-28 text-3xl rounded-3xl" : "size-11 text-sm rounded-xl";
+  // Only uploaded photos: next/image refuses hosts next.config.ts does not allow.
+  if (profile.photoUrl && isStoredFileUrl(profile.photoUrl)) {
+    return (
+      // The name sits right beside the photo, so the photo itself adds nothing for a screen reader.
+      <Image
+        src={profile.photoUrl}
+        alt=""
+        width={photoSizes[size]}
+        height={photoSizes[size]}
+        className={`${box} shrink-0 border border-hairline object-cover`}
+      />
+    );
+  }
   const initials = profile.name
     .split(/\s+/)
     .slice(0, 2)
     .map((word) => word[0]?.toUpperCase())
     .join("");
-  const box = size === "large" ? "size-28 text-3xl rounded-3xl" : "size-11 text-sm rounded-xl";
   return (
     <div
       aria-hidden
@@ -34,7 +51,8 @@ function CvButton({ cvUrl, className = "" }: { cvUrl: string | null; className?:
     );
   }
   return (
-    <a href={cvUrl} download className={`${buttonBase} glass hover:border-accent/50 ${className}`}>
+    // The download attribute is ignored across origins, so the link asks Vercel Blob for a download.
+    <a href={downloadUrl(cvUrl)} download className={`${buttonBase} glass hover:border-accent/50 ${className}`}>
       Download CV
     </a>
   );
