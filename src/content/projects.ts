@@ -15,7 +15,7 @@ export class ProjectNotFoundError extends Error {
   }
 }
 
-const published = eq(project.status, "published");
+const isPublished = eq(project.status, "published");
 
 const slugTaken = {
   ok: false,
@@ -41,6 +41,14 @@ async function refusingTakenSlug<T>(write: () => Promise<T>): Promise<T | undefi
   }
 }
 
+/** Checks the Owner's input and turns it into the project table's columns, or explains each invalid field. */
+function columnsFrom(input: ProjectInput) {
+  const checked = checkProjectInput(input);
+  if (!checked.ok) return checked;
+  const { cover, ...fields } = checked.project;
+  return { ok: true as const, columns: { ...fields, coverUrl: cover?.url ?? null, coverKind: cover?.kind ?? null } };
+}
+
 type ProjectOperationsOptions = {
   db: Db;
   /** Throws NotOwnerError unless the session is the Owner's. */
@@ -56,29 +64,26 @@ type ProjectOperationsOptions = {
 export function projectOperations({ db, assertOwner, refresh }: ProjectOperationsOptions): ProjectOperations {
   return {
     async listPublishedProjects() {
-      return db.select().from(project).where(published).orderBy(asc(project.position), asc(project.id));
+      return db.select().from(project).where(isPublished).orderBy(asc(project.position), asc(project.id));
     },
 
     async getPublishedProject(slug) {
       const [row] = await db
         .select()
         .from(project)
-        .where(and(published, eq(project.slug, slug)));
+        .where(and(isPublished, eq(project.slug, slug)));
       return row ?? null;
     },
 
     async createProject(input: ProjectInput) {
       assertOwner();
-      const checked = checkProjectInput(input);
+      const checked = columnsFrom(input);
       if (!checked.ok) return checked;
-      const { cover, ...fields } = checked.project;
       const saved = await refusingTakenSlug(() =>
         db
           .insert(project)
           .values({
-            ...fields,
-            coverUrl: cover?.url ?? null,
-            coverKind: cover?.kind ?? null,
+            ...checked.columns,
             position: sql`(select coalesce(max(${project.position}), -1) + 1 from ${project})`,
           })
           .returning({ id: project.id, slug: project.slug }),
@@ -101,10 +106,9 @@ export function projectOperations({ db, assertOwner, refresh }: ProjectOperation
 
     async updateProject(id, input) {
       assertOwner();
-      const checked = checkProjectInput(input);
+      const checked = columnsFrom(input);
       if (!checked.ok) return checked;
-      const { cover, ...fields } = checked.project;
-      const coverUrl = cover?.url ?? null;
+      const { columns } = checked;
       // Locked, so two saves close together each hand back a different old cover.
       const saved = await refusingTakenSlug(() =>
         db.transaction(async (tx) => {
@@ -116,10 +120,10 @@ export function projectOperations({ db, assertOwner, refresh }: ProjectOperation
           if (!current) return null;
           const [row] = await tx
             .update(project)
-            .set({ ...fields, coverUrl, coverKind: cover?.kind ?? null, updatedAt: new Date() })
+            .set({ ...columns, updatedAt: new Date() })
             .where(eq(project.id, id))
             .returning({ id: project.id, slug: project.slug });
-          return { ...row, replacedCover: current.coverUrl !== coverUrl ? current.coverUrl : null };
+          return { ...row, replacedCover: current.coverUrl !== columns.coverUrl ? current.coverUrl : null };
         }),
       );
       if (saved === undefined) return slugTaken;

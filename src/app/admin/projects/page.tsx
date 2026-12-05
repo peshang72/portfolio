@@ -1,22 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 import { AdminHeader } from "@/admin/admin-header";
+import { AdminPage } from "@/admin/admin-page";
 import { ownerContent } from "@/admin/owner-content";
-import { projectPath, projectsPath } from "@/admin/paths";
+import { newProjectPath, projectPath } from "@/admin/paths";
 import { StatusBadge } from "@/admin/project-controls";
 import { requireOwner } from "@/auth/owner-session";
+import { caseStudyPath, projectsPagePath } from "@/site/paths";
 
 export const metadata: Metadata = { title: "Projects · Admin" };
 
 /** Every Project, Drafts included, with its status. Anyone but the Owner is sent to sign-in. */
 export default function AdminProjectsPage() {
   return (
-    <div className="mx-auto max-w-2xl px-5 py-10 sm:py-16">
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-        <OwnerProjects />
-      </Suspense>
-    </div>
+    <AdminPage>
+      <OwnerProjects />
+    </AdminPage>
   );
 }
 
@@ -27,9 +26,9 @@ async function OwnerProjects() {
     <>
       <AdminHeader section="projects" title="Projects">
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-          <p className="text-sm text-muted">Visitors see Published Projects on /projects, in this order. Drafts stay here.</p>
+          <p className="text-sm text-muted">Visitors see Published Projects on {projectsPagePath}, in this order. Drafts stay here.</p>
           <Link
-            href={`${projectsPath}/new`}
+            href={newProjectPath}
             className="inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-medium text-background transition-colors hover:bg-accent/85"
           >
             New Project
@@ -49,7 +48,7 @@ async function OwnerProjects() {
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{project.title}</p>
-                  <p className="truncate font-mono text-xs text-muted">/projects/{project.slug}</p>
+                  <p className="truncate font-mono text-xs text-muted">{caseStudyPath(project.slug)}</p>
                 </div>
                 <StatusBadge status={project.status} />
               </Link>

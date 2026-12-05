@@ -14,10 +14,13 @@ const sections = [
 export function AdminHeader({
   section,
   title,
+  back,
   children,
 }: {
   section: (typeof sections)[number]["id"];
   title: string;
+  /** A link back up, shown under the title, like "All Projects". */
+  back?: { href: string; label: string };
   /** Anything else for this page, under the title. */
   children?: React.ReactNode;
 }) {
@@ -52,6 +55,12 @@ export function AdminHeader({
       </div>
       <p className="mt-8 font-mono text-xs uppercase tracking-[0.18em] text-accent">Admin</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-tight">{title}</h1>
+      {back && (
+        <Link href={back.href} className="mt-3 inline-block text-sm text-muted hover:text-foreground">
+          <span aria-hidden>← </span>
+          {back.label}
+        </Link>
+      )}
       {children}
     </header>
   );

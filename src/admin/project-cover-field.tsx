@@ -35,13 +35,15 @@ export function ProjectCoverField({
   const busy = status.state === "uploading";
 
   async function upload(file: File) {
+    // Known before uploading: the cover's kind comes from the file's type, and
+    // uploadFile refuses any type that is neither an image nor a video.
+    const kind = mediaKindOf(file.type) ?? "image";
     onBusyChange(true);
     setStatus({ state: "uploading", percentage: 0 });
     const uploaded = await uploadFile("cover", file, (percentage) => setStatus({ state: "uploading", percentage }));
     onBusyChange(false);
-    const kind = mediaKindOf(file.type);
-    if (!uploaded.ok || !kind) {
-      setStatus({ state: "refused", message: uploaded.ok ? "Choose an image or a video." : uploaded.message });
+    if (!uploaded.ok) {
+      setStatus({ state: "refused", message: uploaded.message });
       return;
     }
     setStatus({ state: "uploaded" });
@@ -60,8 +62,7 @@ export function ProjectCoverField({
       <input type="hidden" name={projectFields.coverKind} value={value?.kind ?? ""} />
       <div className="mt-3 grid gap-4 sm:grid-cols-[14rem_1fr] sm:items-center">
         <CoverMedia
-          url={value?.url ?? null}
-          kind={value?.kind ?? null}
+          cover={value}
           sizes="14rem"
           className="rounded-2xl border border-hairline"
         />

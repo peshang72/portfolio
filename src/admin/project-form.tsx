@@ -2,7 +2,10 @@
 
 import { useActionState, useState } from "react";
 import type { Project, ProjectCover } from "@/content/content";
-import { slugify, type ProjectErrors } from "@/content/project-validation";
+import { coverOf } from "@/content/project-cover";
+import type { ProjectErrors } from "@/content/project-validation";
+import { slugify } from "@/content/slug";
+import { caseStudyPath } from "@/site/paths";
 import { saveProject, type SaveProjectState } from "./actions";
 import { Field, inputClass } from "./form-field";
 import { ProjectCoverField } from "./project-cover-field";
@@ -37,10 +40,6 @@ function valuesOf(project: Project): Values {
   };
 }
 
-function coverOf(project: Project | null): ProjectCover | null {
-  return project?.coverUrl && project.coverKind ? { url: project.coverUrl, kind: project.coverKind } : null;
-}
-
 function Status({ state, pending, isNew }: { state: SaveProjectState; pending: boolean; isNew: boolean }) {
   if (pending) return <span className="text-muted">Saving…</span>;
   if (state.status === "saved") return <span className="text-emerald-300">Saved.</span>;
@@ -55,7 +54,7 @@ function Status({ state, pending, isNew }: { state: SaveProjectState; pending: b
  */
 export function ProjectForm({ project }: { project: Project | null }) {
   const [values, setValues] = useState<Values>(project ? valuesOf(project) : blank);
-  const [cover, setCover] = useState<ProjectCover | null>(coverOf(project));
+  const [cover, setCover] = useState<ProjectCover | null>(project && coverOf(project));
   const [uploading, setUploading] = useState(false);
   const [state, formAction, pending] = useActionState(async (previous: SaveProjectState, form: FormData) => {
     const next = await saveProject(project?.id ?? null, previous, form);
@@ -79,7 +78,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
         </Field>
         <Field
           label="Slug"
-          hint={`The Case Study's address: /projects/${slugPreview}. Leave blank to make it from the title.`}
+          hint={`The Case Study's address: ${caseStudyPath(slugPreview)}. Leave blank to make it from the title.`}
           error={errors.slug}
         >
           {(props) => (

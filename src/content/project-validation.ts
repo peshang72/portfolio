@@ -1,27 +1,12 @@
 import { isStoredUploadUrl } from "@/media/upload-rules";
 import { mediaKind } from "@/db/schema";
 import type { ProjectInput } from "./content";
-
-/**
- * Turns any text into a URL-safe slug: lowercase ASCII letters and digits,
- * words joined by single dashes. Accents are dropped ("Café" → "cafe"); text
- * with no letters or digits at all gives "".
- */
-export function slugify(text: string): string {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+import { slugify } from "./slug";
 
 export type ProjectErrors = Partial<Record<keyof ProjectInput, string>>;
 
-/** The Project as it is saved: trimmed, with its slug worked out. */
-export type CheckedProjectInput = Omit<ProjectInput, "slug"> & { slug: string };
-
-export type CheckedProject = { ok: true; project: CheckedProjectInput } | { ok: false; errors: ProjectErrors };
+/** The input, trimmed and with its slug worked out, or why it cannot be saved. */
+export type CheckedProject = { ok: true; project: ProjectInput } | { ok: false; errors: ProjectErrors };
 
 function isWebUrl(value: string): boolean {
   try {
@@ -43,7 +28,7 @@ const firstYear = 1990;
 export function checkProjectInput(input: ProjectInput, { now = new Date() } = {}): CheckedProject {
   const title = input.title.trim();
   const stack = [...new Set(input.stack.map((item) => item.trim()).filter(Boolean))];
-  const project: CheckedProjectInput = {
+  const project: ProjectInput = {
     title,
     slug: slugify(input.slug.trim() || title),
     summary: input.summary.trim(),

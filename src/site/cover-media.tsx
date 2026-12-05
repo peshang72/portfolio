@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import type { MediaKind } from "@/db/schema";
+import type { ProjectCover } from "@/content/content";
 import { isStoredFileUrl } from "@/media/upload-rules";
 import { useReducedMotion } from "./motion-preference";
 
@@ -11,14 +11,12 @@ import { useReducedMotion } from "./motion-preference";
  * an accent-tinted panel stands in.
  */
 export function CoverMedia({
-  url,
-  kind,
+  cover,
   sizes,
   priority = false,
   className = "",
 }: {
-  url: string | null;
-  kind: MediaKind | null;
+  cover: ProjectCover | null;
   sizes: string;
   priority?: boolean;
   className?: string;
@@ -26,7 +24,7 @@ export function CoverMedia({
   const reduced = useReducedMotion();
   const frame = `relative aspect-[16/10] overflow-hidden bg-surface ${className}`;
   // Only uploaded files: next/image refuses hosts next.config.ts does not allow.
-  if (!url || !kind || !isStoredFileUrl(url)) {
+  if (!cover || !isStoredFileUrl(cover.url)) {
     return (
       <div
         aria-hidden
@@ -40,10 +38,10 @@ export function CoverMedia({
   }
   return (
     <div className={frame}>
-      {kind === "video" ? (
+      {cover.kind === "video" ? (
         <video
           key={reduced ? "still" : "playing"}
-          src={url}
+          src={cover.url}
           muted
           loop
           playsInline
@@ -54,7 +52,7 @@ export function CoverMedia({
         />
       ) : (
         // The title sits beside every cover, so the cover adds nothing for a screen reader.
-        <Image src={url} alt="" fill sizes={sizes} priority={priority} className="object-cover" />
+        <Image src={cover.url} alt="" fill sizes={sizes} priority={priority} className="object-cover" />
       )}
     </div>
   );

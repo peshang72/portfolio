@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { coverOf } from "@/content/project-cover";
 import { visitorProject } from "@/content/visitor-content";
 import { CaseStudyBody } from "@/site/case-study-body";
 import { CoverMedia } from "@/site/cover-media";
+import { projectsPagePath } from "@/site/paths";
+import { StackList } from "@/site/stack-list";
 
 export async function generateMetadata({ params }: PageProps<"/projects/[slug]">): Promise<Metadata> {
   const project = await visitorProject((await params).slug);
@@ -13,7 +16,9 @@ export async function generateMetadata({ params }: PageProps<"/projects/[slug]">
 
 /**
  * A Published Project's Case Study: its fixed facts, then its body. A Draft's
- * slug, or an unknown one, shows the not-found page.
+ * slug, or an unknown one, shows the not-found page. The site layout streams,
+ * so that page arrives with status 200 and a noindex tag rather than a 404.
+ * Each slug's page is kept after its first visit, and refreshed by tag.
  */
 export default function CaseStudyPage({ params }: PageProps<"/projects/[slug]">) {
   return (
@@ -32,13 +37,13 @@ async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params
     ["Year", project.year?.toString()],
   ].filter((fact): fact is [string, string] => Boolean(fact[1]));
   const links = [
-    ["Visit the live site", project.liveUrl],
+    ["Open the site", project.liveUrl],
     ["View the source", project.sourceUrl],
   ].filter((link): link is [string, string] => Boolean(link[1]));
 
   return (
     <article className="pt-6 lg:pt-0">
-      <Link href="/projects" className="inline-flex items-center gap-1.5 px-1 text-sm text-muted hover:text-foreground">
+      <Link href={projectsPagePath} className="inline-flex items-center gap-1.5 px-1 text-sm text-muted hover:text-foreground">
         <span aria-hidden>←</span> All projects
       </Link>
 
@@ -48,8 +53,7 @@ async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params
       </header>
 
       <CoverMedia
-        url={project.coverUrl}
-        kind={project.coverKind}
+        cover={coverOf(project)}
         sizes="(min-width: 1024px) 48rem, 100vw"
         priority
         className="mt-8 rounded-[2rem] border border-hairline"
@@ -68,14 +72,10 @@ async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params
         )}
         {project.stack.length > 0 && (
           <div>
-            <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">Stack</h2>
-            <ul className="mt-2 flex flex-wrap gap-1.5">
-              {project.stack.map((item) => (
-                <li key={item} className="rounded-full border border-hairline px-2.5 py-1 font-mono text-[11px] text-muted">
-                  {item}
-                </li>
-              ))}
-            </ul>
+            <p aria-hidden className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">
+              Stack
+            </p>
+            <StackList stack={project.stack} className="mt-2" />
           </div>
         )}
         {links.length > 0 && (

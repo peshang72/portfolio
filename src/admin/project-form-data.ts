@@ -25,12 +25,13 @@ const optional = (form: FormData, name: string) => text(form, name).trim() || nu
 
 /**
  * Reads the submitted Project form as input. The stack is one comma-separated
- * field. A year that is not a number is kept as NaN: checking what is left
- * is the content module's job.
+ * field, split as typed. A year that is not a number is kept as NaN. Tidying
+ * and checking what is left is the content module's job.
  */
 export function projectInputFromForm(form: FormData): ProjectInput {
   const coverUrl = optional(form, projectFields.coverUrl);
   const year = text(form, projectFields.year).trim();
+  const stack = text(form, projectFields.stack);
   return {
     title: text(form, projectFields.title),
     slug: text(form, projectFields.slug),
@@ -38,10 +39,7 @@ export function projectInputFromForm(form: FormData): ProjectInput {
     cover: coverUrl ? { url: coverUrl, kind: text(form, projectFields.coverKind) as MediaKind } : null,
     role: text(form, projectFields.role),
     year: year ? Number(year) : null,
-    stack: text(form, projectFields.stack)
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean),
+    stack: stack ? stack.split(",") : [],
     liveUrl: optional(form, projectFields.liveUrl),
     sourceUrl: optional(form, projectFields.sourceUrl),
     body: text(form, projectFields.body),

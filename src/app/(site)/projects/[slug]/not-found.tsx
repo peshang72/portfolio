@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { projectsPagePath } from "@/site/paths";
 
 /** Shown for a Draft's slug and for any slug no Project has: Visitors cannot tell the two apart. */
 export default function CaseStudyNotFound() {
@@ -10,7 +11,7 @@ export default function CaseStudyNotFound() {
         It may have moved, or it isn&apos;t ready to show yet. The rest of the work is on the Projects page.
       </p>
       <Link
-        href="/projects"
+        href={projectsPagePath}
         className="mt-8 inline-flex h-11 items-center rounded-full bg-accent px-6 text-sm font-medium text-background transition-colors hover:bg-accent/85"
       >
         See all projects

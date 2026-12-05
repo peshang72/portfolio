@@ -8,7 +8,7 @@ function form(entries: [string, string][]) {
 }
 
 describe("reading the Project form", () => {
-  it("reads every field, splitting the stack at commas", () => {
+  it("reads every field, splitting the stack at commas and leaving the tidying to validation", () => {
     const input = projectInputFromForm(
       form([
         ["title", "Hair Salon"],
@@ -32,7 +32,7 @@ describe("reading the Project form", () => {
       cover: { url: "https://abc.public.blob.vercel-storage.com/projects/cover-a1.mp4", kind: "video" },
       role: "Solo developer",
       year: 2026,
-      stack: ["Next.js", "Postgres", "Drizzle"],
+      stack: ["Next.js", " Postgres ", "", " Drizzle"],
       liveUrl: "https://salon.example.com",
       sourceUrl: null,
       body: "## Problem\n\nPhones.",

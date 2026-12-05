@@ -102,6 +102,14 @@ describe("updating a Project", () => {
     });
   });
 
+  it("trims the stack, dropping blank and repeated items", async () => {
+    const { id } = await created();
+
+    await asOwner().updateProject(id, input({ stack: [" Next.js ", "", "Postgres", "Next.js"] }));
+
+    expect(await asOwner().getProject(id)).toMatchObject({ stack: ["Next.js", "Postgres"] });
+  });
+
   it("keeps its own slug without calling it taken", async () => {
     const { id } = await created({ title: "Hair Salon" });
 

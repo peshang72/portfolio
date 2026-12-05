@@ -19,7 +19,7 @@ export type ProfileUpdate = Pick<
 >;
 
 /** A write either saves, or explains each invalid field and saves nothing. */
-export type UpdateResult = { ok: true } | { ok: false; errors: ProfileErrors };
+export type ProfileUpdateResult = { ok: true } | { ok: false; errors: ProfileErrors };
 
 export { contentTags, type ContentTag };
 
@@ -49,7 +49,7 @@ export type Content = ProjectOperations & {
    * refreshes the public pages, or saves nothing if any field is invalid.
    * @throws NotOwnerError when the session is not the Owner's.
    */
-  updateProfile(update: ProfileUpdate): Promise<UpdateResult>;
+  updateProfile(update: ProfileUpdate): Promise<ProfileUpdateResult>;
   /**
    * Point the Profile's photo or CV at a newly uploaded file: only the Owner
    * may. Refreshes the public pages, and hands back the URL it replaced, if

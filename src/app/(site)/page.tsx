@@ -18,9 +18,9 @@ export default function Home() {
           <h2 id={`${section.id}-heading`} className="mt-3 text-2xl font-semibold tracking-tight">
             {section.label}
           </h2>
-          {section.id === "projects" && (
-            <Link href="/projects" className="mt-4 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
-              See all projects <span aria-hidden>→</span>
+          {section.more && (
+            <Link href={section.more.href} className="mt-4 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
+              {section.more.label} <span aria-hidden>→</span>
             </Link>
           )}
         </section>
