@@ -1,3 +1,4 @@
+import { attachDatabasePool } from "@vercel/functions";
 import { createDb, type Db } from "./client";
 
 let db: Db | undefined;
@@ -6,6 +7,12 @@ let db: Db | undefined;
 export function appDb(): Db {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env for local development.");
-  db ??= createDb(url);
+  if (!db) {
+    db = createDb(url);
+    // On Vercel, closes idle connections before a function instance is
+    // suspended, so they don't pile up against Neon's connection limit.
+    // Does nothing elsewhere.
+    attachDatabasePool(db.$client);
+  }
   return db;
 }
