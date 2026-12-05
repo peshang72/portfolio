@@ -1,0 +1,26 @@
+# Local Postgres for development and the content module tests.
+# `portfolio` is the dev database; `portfolio_test` is created alongside it by
+# the init script and is emptied before every test.
+services:
+  postgres:
+    # Same major version as Neon.
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: portfolio
+    ports:
+      # 5434, so it can run beside other projects' Postgres on 5432 and 5433.
+      - "5434:5432"
+    volumes:
+      # Postgres 18 images keep data in a versioned directory under this path.
+      - postgres-data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  postgres-data:
