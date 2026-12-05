@@ -13,6 +13,16 @@ pnpm db:seed      # a starting Profile with the default accent
 pnpm dev
 ```
 
+## Signing in to `/admin`
+
+Only the Owner can sign in, with GitHub. Fill in the sign-in settings in `.env` (see `.env.example`):
+
+1. Create a GitHub OAuth app (GitHub → Settings → Developer settings → OAuth Apps) with the callback URL `http://localhost:3000/api/auth/callback/github`, and copy its client id and secret into `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+2. Set `BETTER_AUTH_SECRET` (`openssl rand -base64 32`) and `BETTER_AUTH_URL`.
+3. Set `OWNER_GITHUB_ACCOUNT_ID` to your numeric GitHub account id (the `id` at `https://api.github.com/users/<username>`). Every other account is refused; with it unset, everyone is.
+
+In production, use a separate OAuth app whose callback URL is on the production domain.
+
 ## Checks
 
 ```sh

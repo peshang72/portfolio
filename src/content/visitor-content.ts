@@ -1,14 +1,14 @@
-import { cache } from "react";
-import { connection } from "next/server";
+import { cacheTag } from "next/cache";
 import { appDb } from "@/db/app-db";
-import { createContent } from "./content";
+import { contentTags, createContent } from "./content";
 
 /**
- * The Profile as Visitors see it, read once per request however many
- * components ask. It is read at request time, so a change shows on the next
- * load.
+ * The Profile as Visitors see it. It is cached, so public pages render
+ * statically, and the Owner saving the Profile refreshes it (ADR 0001).
  */
-export const visitorProfile = cache(async () => {
-  await connection();
-  return createContent({ db: appDb(), session: null }).getProfile();
-});
+export async function visitorProfile() {
+  "use cache";
+  cacheTag(contentTags.profile);
+  // Visitors never write, so there is no Owner to recognise and nothing to refresh.
+  return createContent({ db: appDb(), session: null, ownerGithubAccountId: "", refresh: () => {} }).getProfile();
+}
