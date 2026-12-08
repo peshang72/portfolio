@@ -27,6 +27,10 @@ In production, use a separate OAuth app whose callback URL is on the production 
 
 The Profile photo and CV are uploaded from `/admin` straight to Vercel Blob. Create a Blob store with **public** access (Vercel → Storage → Blob) and connect it to the project: Vercel then sets `BLOB_READ_WRITE_TOKEN` in production. For local development, copy that token into `.env` too (`vercel env pull` does it). Uploads go to the real store, even from localhost.
 
+## Deploying
+
+Vercel runs `pnpm vercel-build`, which applies pending migrations before `next build`, because the build prerenders pages from the database. A failed migration fails the deploy. The old version keeps serving until the new build goes live, so it briefly runs against the new schema. Adding columns is safe; to drop or rename one, first deploy code that no longer uses it, then the migration.
+
 ## Checks
 
 ```sh
