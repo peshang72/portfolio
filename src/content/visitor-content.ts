@@ -29,3 +29,17 @@ export async function visitorProject(slug: string) {
   cacheTag(contentTags.projects);
   return visitorContent().getPublishedProject(slug);
 }
+
+/** Featured Projects, for the home page, in the Owner's order. */
+export async function visitorFeaturedProjects() {
+  "use cache";
+  cacheTag(contentTags.projects);
+  return visitorContent().listFeaturedProjects();
+}
+
+/** The Published Project after this one, wrapping to the first; null when there is no other. */
+export async function visitorNextProject(slug: string) {
+  "use cache";
+  cacheTag(contentTags.projects);
+  return visitorContent().getNextPublishedProject(slug);
+}

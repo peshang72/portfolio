@@ -123,12 +123,44 @@ export type ProjectOperations = {
    */
   publishProject(id: number): Promise<void>;
   /**
-   * Turn a Project back into a Draft, hiding it from Visitors: only the Owner may.
+   * Turn a Project back into a Draft, hiding it from Visitors, and stop
+   * Featuring it: only the Owner may.
    * @throws NotOwnerError when the session is not the Owner's.
    * @throws ProjectNotFoundError when there is no such Project.
    */
   unpublishProject(id: number): Promise<void>;
+  /** Featured Projects, which are all Published, in the Owner's order. */
+  listFeaturedProjects(): Promise<Project[]>;
+  /**
+   * Feature a Project on the home page: only the Owner may. A Draft is
+   * refused, and nothing changes.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws ProjectNotFoundError when there is no such Project.
+   */
+  featureProject(id: number): Promise<OwnerChoiceResult>;
+  /**
+   * Stop Featuring a Project, keeping it Published: only the Owner may.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws ProjectNotFoundError when there is no such Project.
+   */
+  unfeatureProject(id: number): Promise<void>;
+  /**
+   * Put every Project in this order, in one step: only the Owner may. The
+   * list must name every Project exactly once; anything else, such as a list
+   * from before another Project was created, is refused and nothing changes.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  reorderProjects(ids: number[]): Promise<OwnerChoiceResult>;
+  /**
+   * The Published Project after this one in the Owner's order, wrapping from
+   * the last to the first, so every Case Study leads somewhere. Null when
+   * this slug is not Published or it is the only Published Project.
+   */
+  getNextPublishedProject(slug: string): Promise<Project | null>;
 };
+
+/** A choice the Owner made either saves, or is refused with a reason and saves nothing. */
+export type OwnerChoiceResult = { ok: true } | { ok: false; error: string };
 
 export { ProjectNotFoundError };
 

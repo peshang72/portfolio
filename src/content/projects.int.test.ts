@@ -230,6 +230,9 @@ describe("only the Owner", () => {
     ["delete a Project", (content, id) => content.deleteProject(id)],
     ["publish a Project", (content, id) => content.publishProject(id)],
     ["unpublish a Project", (content, id) => content.unpublishProject(id)],
+    ["feature a Project", (content, id) => content.featureProject(id)],
+    ["stop Featuring a Project", (content, id) => content.unfeatureProject(id)],
+    ["reorder the Projects", (content, id) => content.reorderProjects([id])],
   ];
 
   describe.each(sessionsThatAreNotTheOwner)("for %s", (_, contentAs) => {
@@ -255,6 +258,7 @@ describe("only the Owner", () => {
 
   it.each(writes)("can %s, and it refreshes the public Projects pages once", async (_, write) => {
     const { id } = await created();
+    await asOwner().publishProject(id);
     const refresh = vi.fn();
 
     await write(asOwner({ refresh }), id);
@@ -318,6 +322,155 @@ describe("publishing and unpublishing", () => {
   it("fails for a Project that does not exist", async () => {
     await expect(asOwner().publishProject(999)).rejects.toThrow(ProjectNotFoundError);
     await expect(asOwner().unpublishProject(999)).rejects.toThrow(ProjectNotFoundError);
+  });
+});
+
+describe("featuring a Project", () => {
+  it("shows a Featured Published Project to Visitors among the Featured", async () => {
+    const { id } = await created({ title: "Hair Salon" });
+    await created({ title: "Octa site" }).then(({ id }) => asOwner().publishProject(id));
+    await asOwner().publishProject(id);
+
+    expect(await asOwner().featureProject(id)).toEqual({ ok: true });
+
+    expect((await asVisitor().listFeaturedProjects()).map((p) => p.title)).toEqual(["Hair Salon"]);
+    expect(await asOwner().getProject(id)).toMatchObject({ featured: true });
+  });
+
+  it("refuses a Draft, changing and refreshing nothing", async () => {
+    const { id } = await created();
+    const refresh = vi.fn();
+
+    expect(await asOwner({ refresh }).featureProject(id)).toEqual({ ok: false, error: expect.stringMatching(/Published/) });
+
+    expect(await asOwner().getProject(id)).toMatchObject({ featured: false });
+    expect(await asVisitor().listFeaturedProjects()).toEqual([]);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("is cleared by unpublishing, and stays cleared when published again", async () => {
+    const { id } = await created();
+    await asOwner().publishProject(id);
+    await asOwner().featureProject(id);
+
+    await asOwner().unpublishProject(id);
+
+    expect(await asVisitor().listFeaturedProjects()).toEqual([]);
+    expect(await asOwner().getProject(id)).toMatchObject({ featured: false });
+
+    await asOwner().publishProject(id);
+    expect(await asVisitor().listFeaturedProjects()).toEqual([]);
+  });
+
+  it("can be undone, leaving the Project Published", async () => {
+    const { id, slug } = await created();
+    await asOwner().publishProject(id);
+    await asOwner().featureProject(id);
+
+    await asOwner().unfeatureProject(id);
+
+    expect(await asVisitor().listFeaturedProjects()).toEqual([]);
+    expect(await asVisitor().getPublishedProject(slug)).toMatchObject({ featured: false });
+  });
+
+  it("lists the Featured in the Owner's order, not the order they were Featured", async () => {
+    const ids = await published("Hair Salon", "Octa site", "Chess Analyzer");
+    await asOwner().featureProject(ids[2]);
+    await asOwner().featureProject(ids[0]);
+
+    expect((await asVisitor().listFeaturedProjects()).map((p) => p.title)).toEqual(["Hair Salon", "Chess Analyzer"]);
+  });
+
+  it("fails for a Project that does not exist", async () => {
+    await expect(asOwner().featureProject(999)).rejects.toThrow(ProjectNotFoundError);
+    await expect(asOwner().unfeatureProject(999)).rejects.toThrow(ProjectNotFoundError);
+  });
+});
+
+/** Creates and publishes Projects with these titles, in order, handing back their ids. */
+async function published(...titles: string[]) {
+  const ids: number[] = [];
+  for (const title of titles) {
+    const { id } = await created({ title });
+    await asOwner().publishProject(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+const titlesOf = (projects: { title: string }[]) => projects.map((p) => p.title);
+
+describe("reordering Projects", () => {
+  it("puts every Project in the given order, for the Owner and for Visitors", async () => {
+    const [salon, octa, chess] = await published("Hair Salon", "Octa site", "Chess Analyzer");
+    const { id: draft } = await created({ title: "Draft work" });
+    await asOwner().featureProject(salon);
+    await asOwner().featureProject(chess);
+
+    expect(await asOwner().reorderProjects([chess, draft, octa, salon])).toEqual({ ok: true });
+
+    expect(titlesOf(await asOwner().listProjects())).toEqual(["Chess Analyzer", "Draft work", "Octa site", "Hair Salon"]);
+    expect(titlesOf(await asVisitor().listPublishedProjects())).toEqual(["Chess Analyzer", "Octa site", "Hair Salon"]);
+    expect(titlesOf(await asVisitor().listFeaturedProjects())).toEqual(["Chess Analyzer", "Hair Salon"]);
+  });
+
+  it("puts a new Project after the reordered ones", async () => {
+    const [salon, octa] = await published("Hair Salon", "Octa site");
+    await asOwner().reorderProjects([octa, salon]);
+
+    await created({ title: "Chess Analyzer" });
+
+    expect(titlesOf(await asOwner().listProjects())).toEqual(["Octa site", "Hair Salon", "Chess Analyzer"]);
+  });
+
+  it.each([
+    ["leaves a Project out", ([a, b]: number[]) => [b, a]],
+    ["names a Project twice", ([a, b, c]: number[]) => [c, b, a, a]],
+    ["repeats one in place of another", ([a, b]: number[]) => [b, a, a]],
+    ["names a Project that does not exist", ([a, b, c]: number[]) => [c, b, a, 999]],
+    ["is empty", () => []],
+  ])("is refused when the list %s, changing and refreshing nothing", async (_, order) => {
+    const ids = await published("Hair Salon", "Octa site", "Chess Analyzer");
+    const refresh = vi.fn();
+
+    expect(await asOwner({ refresh }).reorderProjects(order(ids))).toEqual({ ok: false, error: expect.any(String) });
+
+    expect(titlesOf(await asOwner().listProjects())).toEqual(["Hair Salon", "Octa site", "Chess Analyzer"]);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("the next project after a Case Study", () => {
+  it("is the next Published Project in the Owner's order, skipping Drafts", async () => {
+    const [salon] = await published("Hair Salon");
+    const { id: draft } = await created({ title: "Draft work" });
+    const [chess, octa] = await published("Chess Analyzer", "Octa site");
+    await asOwner().reorderProjects([salon, draft, octa, chess]);
+
+    expect(await asVisitor().getNextPublishedProject("hair-salon")).toMatchObject({ title: "Octa site" });
+    expect(await asVisitor().getNextPublishedProject("octa-site")).toMatchObject({ title: "Chess Analyzer" });
+  });
+
+  it("wraps from the last Published Project to the first", async () => {
+    await published("Hair Salon", "Octa site");
+    await created({ title: "Draft work" });
+
+    expect(await asVisitor().getNextPublishedProject("octa-site")).toMatchObject({ title: "Hair Salon" });
+  });
+
+  it("is none when the Project is the only Published one", async () => {
+    await published("Hair Salon");
+    await created({ title: "Draft work" });
+
+    expect(await asVisitor().getNextPublishedProject("hair-salon")).toBeNull();
+  });
+
+  it("is none for a Draft or an unknown slug", async () => {
+    await published("Hair Salon", "Octa site");
+    await created({ title: "Draft work" });
+
+    expect(await asVisitor().getNextPublishedProject("draft-work")).toBeNull();
+    expect(await asVisitor().getNextPublishedProject("nothing-here")).toBeNull();
   });
 });
 

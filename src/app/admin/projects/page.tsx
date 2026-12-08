@@ -3,10 +3,10 @@ import Link from "next/link";
 import { AdminHeader } from "@/admin/admin-header";
 import { AdminPage } from "@/admin/admin-page";
 import { ownerContent } from "@/admin/owner-content";
-import { newProjectPath, projectPath } from "@/admin/paths";
-import { StatusBadge } from "@/admin/project-controls";
+import { newProjectPath } from "@/admin/paths";
+import { ProjectList } from "@/admin/project-list";
 import { requireOwner } from "@/auth/owner-session";
-import { caseStudyPath, projectsPagePath } from "@/site/paths";
+import { projectsPagePath } from "@/site/paths";
 
 export const metadata: Metadata = { title: "Projects · Admin" };
 
@@ -26,7 +26,10 @@ async function OwnerProjects() {
     <>
       <AdminHeader section="projects" title="Projects">
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-          <p className="text-sm text-muted">Visitors see Published Projects on {projectsPagePath}, in this order. Drafts stay here.</p>
+          <p className="max-w-xl text-sm text-muted">
+            Visitors see Published Projects on {projectsPagePath} in this order, and Featured ones lead the home
+            page. Drag a Project to move it. Drafts stay here.
+          </p>
           <Link
             href={newProjectPath}
             className="inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-medium text-background transition-colors hover:bg-accent/85"
@@ -39,22 +42,9 @@ async function OwnerProjects() {
       {projects.length === 0 ? (
         <p className="glass mt-8 rounded-[2rem] p-8 text-sm text-muted">No Projects yet. Create the first one.</p>
       ) : (
-        <ul className="glass mt-8 divide-y divide-white/5 overflow-hidden rounded-[2rem]">
-          {projects.map((project) => (
-            <li key={project.id}>
-              <Link
-                href={projectPath(project.id)}
-                className="flex items-center gap-4 px-6 py-4 transition-colors hover:bg-white/5"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{project.title}</p>
-                  <p className="truncate font-mono text-xs text-muted">{caseStudyPath(project.slug)}</p>
-                </div>
-                <StatusBadge status={project.status} />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ProjectList
+          projects={projects.map(({ id, title, slug, status, featured }) => ({ id, title, slug, status, featured }))}
+        />
       )}
     </>
   );

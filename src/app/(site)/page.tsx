@@ -1,7 +1,15 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { visitorFeaturedProjects } from "@/content/visitor-content";
+import { ProjectCard } from "@/site/project-card";
 import { homeSections } from "@/site/sections";
 
-/** The home page: an anchored placeholder for each section, filled in by later work. */
+/** What each home page section shows; sections not here are placeholders for later work. */
+const sectionContent: Partial<Record<string, ReactNode>> = {
+  projects: <FeaturedProjects />,
+};
+
+/** The home page: an anchored section for each part of the Portfolio. */
 export default function Home() {
   return (
     <div className="space-y-6 pt-6 lg:pt-0">
@@ -18,6 +26,7 @@ export default function Home() {
           <h2 id={`${section.id}-heading`} className="mt-3 text-2xl font-semibold tracking-tight">
             {section.label}
           </h2>
+          {sectionContent[section.id]}
           {section.more && (
             <Link href={section.more.href} className="mt-4 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
               {section.more.label} <span aria-hidden>→</span>
@@ -26,5 +35,20 @@ export default function Home() {
         </section>
       ))}
     </div>
+  );
+}
+
+/** The Projects the Owner chose to lead with, in their order. Shows nothing until one is Featured. */
+async function FeaturedProjects() {
+  const projects = await visitorFeaturedProjects();
+  if (projects.length === 0) return null;
+  return (
+    <ul className="mt-6 grid gap-6 sm:grid-cols-2">
+      {projects.map((project) => (
+        <li key={project.id}>
+          <ProjectCard project={project} headingLevel="h3" />
+        </li>
+      ))}
+    </ul>
   );
 }

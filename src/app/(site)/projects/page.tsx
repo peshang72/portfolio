@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { coverOf } from "@/content/project-cover";
 import { visitorProjects } from "@/content/visitor-content";
-import { CoverMedia } from "@/site/cover-media";
-import { caseStudyPath } from "@/site/paths";
-import { StackList } from "@/site/stack-list";
+import { ProjectCard } from "@/site/project-card";
 
 export const metadata: Metadata = {
   title: "Projects",
@@ -28,22 +24,7 @@ export default async function ProjectsPage() {
         <ul className="mt-10 grid gap-6 sm:grid-cols-2">
           {projects.map((project, index) => (
             <li key={project.id}>
-              <Link
-                href={caseStudyPath(project.slug)}
-                className="glass group flex h-full flex-col overflow-hidden rounded-[2rem] transition-colors hover:border-accent/40"
-              >
-                <CoverMedia
-                  cover={coverOf(project)}
-                  sizes="(min-width: 1024px) 24rem, (min-width: 640px) 50vw, 100vw"
-                  priority={index < 2}
-                  className="transition-transform duration-500 group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                />
-                <div className="flex flex-1 flex-col p-6">
-                  <h2 className="text-xl font-semibold tracking-tight">{project.title}</h2>
-                  {project.summary && <p className="mt-2 text-sm leading-6 text-muted">{project.summary}</p>}
-                  {project.stack.length > 0 && <StackList stack={project.stack} className="mt-auto pt-5" />}
-                </div>
-              </Link>
+              <ProjectCard project={project} priority={index < 2} />
             </li>
           ))}
         </ul>

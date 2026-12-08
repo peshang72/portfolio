@@ -3,10 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { coverOf } from "@/content/project-cover";
-import { visitorProject } from "@/content/visitor-content";
+import { visitorNextProject, visitorProject } from "@/content/visitor-content";
 import { CaseStudyBody } from "@/site/case-study-body";
 import { CoverMedia } from "@/site/cover-media";
-import { projectsPagePath } from "@/site/paths";
+import { caseStudyPath, projectsPagePath } from "@/site/paths";
 import { StackList } from "@/site/stack-list";
 
 export async function generateMetadata({ params }: PageProps<"/projects/[slug]">): Promise<Metadata> {
@@ -29,7 +29,8 @@ export default function CaseStudyPage({ params }: PageProps<"/projects/[slug]">)
 }
 
 async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params">) {
-  const project = await visitorProject((await params).slug);
+  const { slug } = await params;
+  const [project, next] = await Promise.all([visitorProject(slug), visitorNextProject(slug)]);
   if (!project) notFound();
 
   const facts = [
@@ -99,6 +100,26 @@ async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params
         <div className="glass mt-6 rounded-[2rem] p-6 sm:p-10">
           <CaseStudyBody markdown={project.body} />
         </div>
+      )}
+
+      {next && (
+        <nav aria-label="Next project" className="mt-6">
+          <Link
+            href={caseStudyPath(next.slug)}
+            className="glass group flex items-center justify-between gap-6 rounded-[2rem] p-6 transition-colors hover:border-accent/40 sm:p-8"
+          >
+            <span className="min-w-0">
+              <span className="block font-mono text-[11px] uppercase tracking-[0.18em] text-muted">Next project</span>
+              <span className="mt-1 block truncate text-2xl font-semibold tracking-tight">{next.title}</span>
+            </span>
+            <span
+              aria-hidden
+              className="text-2xl text-accent transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+            >
+              →
+            </span>
+          </Link>
+        </nav>
       )}
     </article>
   );

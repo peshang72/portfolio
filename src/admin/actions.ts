@@ -9,7 +9,13 @@ import { profileUpdateFromForm } from "./profile-form-data";
 import { projectPath, projectsPath } from "./paths";
 import { projectInputFromForm } from "./project-form-data";
 import { del } from "@vercel/blob";
-import { NotOwnerError, ProjectNotFoundError, type Content, type ProfileFile } from "@/content/content";
+import {
+  NotOwnerError,
+  ProjectNotFoundError,
+  type Content,
+  type OwnerChoiceResult,
+  type ProfileFile,
+} from "@/content/content";
 import type { ProfileErrors } from "@/content/profile-validation";
 import type { ProjectErrors } from "@/content/project-validation";
 import { isStoredFileUrl, isStoredUploadUrl, isUploadUse } from "@/media/upload-rules";
@@ -116,4 +122,22 @@ export async function deleteProject(projectId: number) {
   const { deletedCover } = await asOwner((content) => content.deleteProject(projectId));
   await deleteStoredFile(deletedCover);
   redirect(projectsPath);
+}
+
+/** Features a Published Project on the home page, or stops Featuring it. */
+export async function setProjectFeatured(projectId: number, feature: boolean): Promise<OwnerChoiceResult> {
+  return asOwner(async (content) => {
+    if (feature) return content.featureProject(projectId);
+    await content.unfeatureProject(projectId);
+    return { ok: true };
+  });
+}
+
+/** Saves the order the Owner dragged the Projects into: every Project's id, first to last. */
+export async function reorderProjects(projectIds: number[]): Promise<OwnerChoiceResult> {
+  // Anything can arrive from the browser: only a list of ids reaches the content module.
+  if (!Array.isArray(projectIds) || !projectIds.every(Number.isSafeInteger)) {
+    return { ok: false, error: "That order could not be read. Reload and try again." };
+  }
+  return asOwner((content) => content.reorderProjects(projectIds));
 }

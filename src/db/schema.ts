@@ -52,6 +52,8 @@ export const project = pgTable(
     sourceUrl: text(),
     body: text().notNull().default(""),
     status: projectStatus().notNull().default("draft"),
+    /** Shown on the home page. Only a Published Project can be Featured. */
+    featured: boolean().notNull().default(false),
     /** Visitors see Projects in ascending position. */
     position: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -61,6 +63,7 @@ export const project = pgTable(
     check("project_slug_url_safe", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
     // A cover is a URL and its kind together, or neither.
     check("project_cover_has_kind", sql`(${table.coverUrl} is null) = (${table.coverKind} is null)`),
+    check("project_featured_is_published", sql`not ${table.featured} or ${table.status} = 'published'`),
   ],
 );
 

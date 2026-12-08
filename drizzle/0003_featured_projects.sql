@@ -1,0 +1,2 @@
+ALTER TABLE "project" ADD COLUMN "featured" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "project" ADD CONSTRAINT "project_featured_is_published" CHECK (not "project"."featured" or "project"."status" = 'published');
