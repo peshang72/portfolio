@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { acceptedHint, checkUpload, downloadUrl, isStoredFileUrl, isStoredUploadUrl, mediaKindOf, uploadTokenLimits } from "./upload-rules";
+import {
+  acceptedHint,
+  checkUpload,
+  downloadUrl,
+  extensionFor,
+  isStoredFileUrl,
+  isStoredUploadUrl,
+  isVideoUrl,
+  mediaKindOf,
+  uploadTokenLimits,
+} from "./upload-rules";
 
 const MB = 1024 * 1024;
 
@@ -168,5 +178,53 @@ describe("a Project cover", () => {
     expect(isStoredUploadUrl("cover", `${store}/projects/cover-x7Yz.mp4`)).toBe(true);
     expect(isStoredUploadUrl("cover", `${store}/profile/photo-x7Yz.png`)).toBe(false);
     expect(isStoredUploadUrl("photo", `${store}/projects/cover-x7Yz.png`)).toBe(false);
+  });
+});
+
+describe("a picture or video in a Case Study body", () => {
+  const store = "https://abc123.public.blob.vercel-storage.com";
+
+  it.each(["image/png", "image/gif", "video/mp4", "video/webm"])("may be a %s, by the same rules as a cover", (type) => {
+    expect(checkUpload("body", { type, size: 5 * MB })).toEqual({ ok: true });
+    expect(checkUpload("body", { type, size: 20 * MB + 1 })).toMatchObject({ ok: false });
+  });
+
+  it("may not be a PDF", () => {
+    expect(checkUpload("body", { type: "application/pdf", size: 1 * MB })).toMatchObject({ ok: false });
+  });
+
+  it("gets a token only when stored with the Projects' body media, not as a cover", () => {
+    const request = JSON.stringify({ use: "body", type: "video/mp4", size: 1 * MB });
+    expect(uploadTokenLimits("projects/body.mp4", request)).toMatchObject({ ok: true });
+    expect(uploadTokenLimits("projects/cover.mp4", request)).toMatchObject({ ok: false });
+    expect(isStoredUploadUrl("body", `${store}/projects/body-x7Yz.mp4`)).toBe(true);
+    expect(isStoredUploadUrl("cover", `${store}/projects/body-x7Yz.mp4`)).toBe(false);
+  });
+});
+
+describe("the extension a stored file is given", () => {
+  it.each([
+    ["image/jpeg", ".jpg"],
+    ["image/png", ".png"],
+    ["video/mp4", ".mp4"],
+    ["video/webm", ".webm"],
+    ["application/pdf", ".pdf"],
+    ["text/plain", ""],
+  ])("comes from its type, %s, whatever the file was called", (type, extension) => {
+    expect(extensionFor(type)).toBe(extension);
+  });
+});
+
+describe("recognising a video by its address", () => {
+  it.each([
+    "https://abc123.public.blob.vercel-storage.com/projects/body-x7Yz.mp4",
+    "https://example.com/demo.WEBM",
+    "https://example.com/demo.mp4?download=1",
+  ])("knows %s is a video", (url) => {
+    expect(isVideoUrl(url)).toBe(true);
+  });
+
+  it.each(["https://example.com/shot.png", "https://example.com/mp4", "not a url.mp4", ""])("knows %j is not", (url) => {
+    expect(isVideoUrl(url)).toBe(false);
   });
 });

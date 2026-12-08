@@ -35,6 +35,21 @@ describe("a Draft", () => {
   });
 });
 
+describe("previewing a Draft", () => {
+  it("lets the Owner read any Project by its slug, Draft or Published", async () => {
+    const draft = await created({ title: "Hair Salon" });
+    const published = await created({ title: "Chess Analyzer" });
+    await asOwner().publishProject(published.id);
+
+    expect(await asOwner().getProjectBySlug(draft.slug)).toMatchObject({ title: "Hair Salon", status: "draft" });
+    expect(await asOwner().getProjectBySlug(published.slug)).toMatchObject({ title: "Chess Analyzer", status: "published" });
+  });
+
+  it("finds nothing for a slug no Project has", async () => {
+    expect(await asOwner().getProjectBySlug("nothing-here")).toBeNull();
+  });
+});
+
 describe("the slug", () => {
   it("is made from the title when left blank", async () => {
     expect(await created({ title: "  Café Chess: Analyzer!  ", slug: "" })).toMatchObject({ slug: "cafe-chess-analyzer" });
@@ -253,6 +268,7 @@ describe("only the Owner", () => {
 
       await expect(contentAs().listProjects()).rejects.toThrow(NotOwnerError);
       await expect(contentAs().getProject(id)).rejects.toThrow(NotOwnerError);
+      await expect(contentAs().getProjectBySlug("hair-salon")).rejects.toThrow(NotOwnerError);
     });
   });
 

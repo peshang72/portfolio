@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ownerDraftPreview } from "@/admin/draft-preview";
+import { projectPath } from "@/admin/paths";
 import { coverOf } from "@/content/project-cover";
 import { visitorNextProject, visitorProject } from "@/content/visitor-content";
 import { CaseStudyBody } from "@/site/case-study-body";
@@ -19,6 +21,10 @@ export async function generateMetadata({ params }: PageProps<"/projects/[slug]">
  * slug, or an unknown one, shows the not-found page. The site layout streams,
  * so that page arrives with status 200 and a noindex tag rather than a 404.
  * Each slug's page is kept after its first visit, and refreshed by tag.
+ *
+ * The Owner sees a Draft's Case Study here too, as Visitors will once it is
+ * Published, under a note saying it is a preview. Only a slug Visitors cannot
+ * see checks who is asking, so Published Case Studies stay static.
  */
 export default function CaseStudyPage({ params }: PageProps<"/projects/[slug]">) {
   return (
@@ -30,7 +36,8 @@ export default function CaseStudyPage({ params }: PageProps<"/projects/[slug]">)
 
 async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params">) {
   const { slug } = await params;
-  const [project, next] = await Promise.all([visitorProject(slug), visitorNextProject(slug)]);
+  const [published, next] = await Promise.all([visitorProject(slug), visitorNextProject(slug)]);
+  const project = published ?? (await ownerDraftPreview(slug));
   if (!project) notFound();
 
   const facts = [
@@ -44,6 +51,14 @@ async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params
 
   return (
     <article className="pt-6 lg:pt-0">
+      {project.status === "draft" && (
+        <p role="status" className="mb-6 rounded-2xl border border-amber-300/30 bg-amber-300/10 px-5 py-3 text-sm text-amber-100">
+          Draft preview: only you can see this page. Visitors get “not found” until you publish it.{" "}
+          <Link href={projectPath(project.id)} className="underline underline-offset-4 hover:text-foreground">
+            Back to editing
+          </Link>
+        </p>
+      )}
       <Link href={projectsPagePath} className="inline-flex items-center gap-1.5 px-1 text-sm text-muted hover:text-foreground">
         <span aria-hidden>←</span> All projects
       </Link>

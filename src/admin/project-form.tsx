@@ -7,6 +7,7 @@ import type { ProjectErrors } from "@/content/project-validation";
 import { slugify } from "@/content/slug";
 import { caseStudyPath } from "@/site/paths";
 import { saveProject, type SaveProjectState } from "./actions";
+import { CaseStudyEditor } from "./case-study-editor";
 import { Field, inputClass } from "./form-field";
 import { ProjectCoverField } from "./project-cover-field";
 import { projectFields } from "./project-form-data";
@@ -55,7 +56,9 @@ function Status({ state, pending, isNew }: { state: SaveProjectState; pending: b
 export function ProjectForm({ project }: { project: Project | null }) {
   const [values, setValues] = useState<Values>(project ? valuesOf(project) : blank);
   const [cover, setCover] = useState<ProjectCover | null>(project && coverOf(project));
-  const [uploading, setUploading] = useState(false);
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [bodyUploading, setBodyUploading] = useState(false);
+  const uploading = coverUploading || bodyUploading;
   const [state, formAction, pending] = useActionState(async (previous: SaveProjectState, form: FormData) => {
     const next = await saveProject(project?.id ?? null, previous, form);
     // Shows the slug as it was saved: made URL-safe, or made from the title.
@@ -88,7 +91,7 @@ export function ProjectForm({ project }: { project: Project | null }) {
         <Field label="Summary" hint="One or two sentences, shown on the card and under the title." error={errors.summary}>
           {(props) => <textarea {...props} {...bind("summary")} rows={2} className={inputClass} />}
         </Field>
-        <ProjectCoverField value={cover} onChange={setCover} onBusyChange={setUploading} error={errors.cover} />
+        <ProjectCoverField value={cover} onChange={setCover} onBusyChange={setCoverUploading} error={errors.cover} />
       </section>
 
       <section className="glass grid gap-5 rounded-[2rem] p-6 sm:grid-cols-2 sm:p-8">
@@ -111,15 +114,13 @@ export function ProjectForm({ project }: { project: Project | null }) {
         </Field>
       </section>
 
-      <section className="glass rounded-[2rem] p-6 sm:p-8">
-        <Field
-          label="Case Study"
-          hint="Written in Markdown: ## for a heading, **bold**, - for a list, [text](https://…) for a link."
-          error={errors.body}
-        >
-          {(props) => <textarea {...props} {...bind("body")} rows={18} className={`${inputClass} font-mono leading-6`} />}
-        </Field>
-      </section>
+      <CaseStudyEditor
+        name={projectFields.body}
+        value={values.body}
+        onChange={(update) => setValues((current) => ({ ...current, body: update(current.body) }))}
+        onBusyChange={setBodyUploading}
+        error={errors.body}
+      />
 
       <div className="flex flex-wrap items-center gap-4">
         <button
@@ -130,7 +131,9 @@ export function ProjectForm({ project }: { project: Project | null }) {
           {project ? "Save Project" : "Create Draft"}
         </button>
         <p aria-live="polite" className="text-sm">
-          {uploading ? <span className="text-muted">Waiting for the cover to upload…</span> : <Status state={state} pending={pending} isNew={!project} />}
+          {uploading ? (
+            <span className="text-muted">Waiting for {coverUploading ? "the cover" : "the Case Study's files"} to upload…</span>
+          ) : <Status state={state} pending={pending} isNew={!project} />}
         </p>
       </div>
     </form>

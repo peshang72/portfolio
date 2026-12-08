@@ -20,16 +20,32 @@ const formats = {
   pdf: { types: { "application/pdf": "PDF" }, ask: "a PDF" },
 } as const;
 
+/** The extension each accepted type is stored with. */
+const extensions: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/avif": ".avif",
+  "image/gif": ".gif",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+  "application/pdf": ".pdf",
+};
+
 type FileFormat = keyof typeof formats;
 
-/** What each use may be, and where it is stored. A Project's cover may be an image or a video. */
+/**
+ * What each use may be, and where it is stored. A Project's cover, and the
+ * pictures and videos in a Case Study's body, may be an image or a video.
+ */
 const uses = {
   photo: { formats: ["image"], path: "profile/photo" },
   cv: { formats: ["pdf"], path: "profile/cv" },
   cover: { formats: ["image", "video"], path: "projects/cover" },
-} as const satisfies Record<ProfileFile | "cover", { formats: FileFormat[]; path: string }>;
+  body: { formats: ["image", "video"], path: "projects/body" },
+} as const satisfies Record<ProfileFile | "cover" | "body", { formats: FileFormat[]; path: string }>;
 
-/** What an upload is for: one of the Profile's files, or a Project's cover. */
+/** What an upload is for: one of the Profile's files, a Project's cover, or media in a Case Study's body. */
 export type UploadUse = keyof typeof uses;
 
 export function isUploadUse(value: unknown): value is UploadUse {
@@ -66,6 +82,29 @@ export function acceptedHint(use: UploadUse): string {
 /** Where an upload for a use is stored. The token route lets Vercel Blob add a random suffix. */
 export function uploadPath(use: UploadUse, extension: string): string {
   return `${uses[use].path}${extension}`;
+}
+
+/**
+ * The extension a file of this type is stored with, or "" for a type that is
+ * never accepted. It comes from the type, not the file's name, so a stored
+ * video's address always says it is a video.
+ */
+export function extensionFor(type: string): string {
+  return Object.hasOwn(extensions, type) ? extensions[type] : "";
+}
+
+/**
+ * Whether an address is a video, by its extension: how a Case Study's body
+ * tells a video from a picture, since both are written as Markdown images.
+ */
+export function isVideoUrl(url: string): boolean {
+  let path: string;
+  try {
+    path = new URL(url).pathname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return Object.keys(formats.video.types).some((type) => path.endsWith(extensionFor(type)));
 }
 
 /** How a file of this media type is shown: as an image, as a video, or (null) not at all. */

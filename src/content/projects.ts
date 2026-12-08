@@ -131,6 +131,12 @@ export function projectOperations({ db, assertOwner, refresh }: ProjectOperation
       return row ?? null;
     },
 
+    async getProjectBySlug(slug) {
+      assertOwner();
+      const [row] = await db.select().from(project).where(eq(project.slug, slug));
+      return row ?? null;
+    },
+
     async updateProject(id, input) {
       assertOwner();
       const checked = columnsFrom(input);

@@ -103,6 +103,12 @@ export type ProjectOperations = {
    */
   getProject(id: number): Promise<Project | null>;
   /**
+   * Any Project by its slug, Draft or not, or null when no Project has it:
+   * only the Owner may read it. This is how the Owner previews a Draft's Case Study.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  getProjectBySlug(slug: string): Promise<Project | null>;
+  /**
    * Save every field of a Project, keeping its status: only the Owner may.
    * Refuses a slug another Project already has.
    * @throws NotOwnerError when the session is not the Owner's.

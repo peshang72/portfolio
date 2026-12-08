@@ -1,7 +1,7 @@
 "use client";
 
 import { upload } from "@vercel/blob/client";
-import { checkUpload, uploadPath, type UploadRequest, type UploadUse } from "@/media/upload-rules";
+import { checkUpload, extensionFor, uploadPath, type UploadRequest, type UploadUse } from "@/media/upload-rules";
 
 const uploadUrl = "/api/media/upload";
 // Vercel recommends uploading files this large in parts, which also retries failed parts.
@@ -32,7 +32,8 @@ export async function uploadFile(
 ): Promise<UploadResult> {
   const check = checkUpload(use, file);
   if (!check.ok) return check;
-  const extension = file.name.includes(".") ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase() : "";
+  // From the type, so a video's address always shows it is a video, whatever the file was called.
+  const extension = extensionFor(file.type);
   const request: UploadRequest = { use, type: file.type, size: file.size };
   try {
     const { url } = await upload(uploadPath(use, extension), file, {

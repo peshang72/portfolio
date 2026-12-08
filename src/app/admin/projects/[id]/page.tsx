@@ -43,7 +43,12 @@ async function EditProject({ params }: Pick<PageProps<"/admin/projects/[id]">, "
                 .
               </>
             ) : (
-              `Visitors can't see it. Publish it to put it on ${projectsPagePath}.`
+              <>
+                Visitors can&apos;t see it. Publish it to put it on {projectsPagePath}.{" "}
+                <a href={caseStudyPath(project.slug)} target="_blank" className="text-accent hover:underline">
+                  Preview the Case Study
+                </a>
+              </>
             )}
           </p>
           <PublishButton projectId={project.id} status={project.status} />
