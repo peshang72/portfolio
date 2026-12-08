@@ -2,18 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ownerDraftPreview } from "@/admin/draft-preview";
 import { projectPath } from "@/admin/paths";
 import { coverOf } from "@/content/project-cover";
 import { visitorNextProject, visitorProject } from "@/content/visitor-content";
 import { CaseStudyBody } from "@/site/case-study-body";
 import { CoverMedia } from "@/site/cover-media";
+import { ownerDraftPreview } from "@/site/draft-preview";
 import { caseStudyPath, projectsPagePath } from "@/site/paths";
 import { StackList } from "@/site/stack-list";
 
 export async function generateMetadata({ params }: PageProps<"/projects/[slug]">): Promise<Metadata> {
-  const project = await visitorProject((await params).slug);
-  return project ? { title: project.title, description: project.summary || undefined } : { title: "Not found" };
+  const { slug } = await params;
+  // As for the page: only a slug Visitors cannot see checks who is asking.
+  const project = (await visitorProject(slug)) ?? (await ownerDraftPreview(slug))?.project;
+  if (!project) return { title: "Not found" };
+  return {
+    title: project.status === "draft" ? `${project.title} (Draft preview)` : project.title,
+    description: project.summary || undefined,
+  };
 }
 
 /**
@@ -36,9 +42,11 @@ export default function CaseStudyPage({ params }: PageProps<"/projects/[slug]">)
 
 async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params">) {
   const { slug } = await params;
-  const [published, next] = await Promise.all([visitorProject(slug), visitorNextProject(slug)]);
-  const project = published ?? (await ownerDraftPreview(slug));
+  const [published, publishedNext] = await Promise.all([visitorProject(slug), visitorNextProject(slug)]);
+  const preview = published ? null : await ownerDraftPreview(slug);
+  const project = published ?? preview?.project;
   if (!project) notFound();
+  const next = published ? publishedNext : (preview?.next ?? null);
 
   const facts = [
     ["Role", project.role],

@@ -39,8 +39,14 @@ export function startUpload(body: string, at: number, id: number, fileName: stri
  * Owner's typing has moved it, or is taken out when the upload failed (url null).
  */
 export function finishUpload(body: string, placeholder: string, url: string | null): string {
-  if (!body.includes(placeholder)) return body;
-  if (url === null) return body.replace(placeholder, "");
+  const at = body.indexOf(placeholder);
+  if (at === -1) return body;
+  if (url === null) {
+    // The blank lines that set it apart go too, leaving one between the text either side.
+    const before = body.slice(0, at).replace(/\n+$/, "");
+    const after = body.slice(at + placeholder.length).replace(/^\n+/, "");
+    return before && after ? `${before}\n\n${after}` : before + after;
+  }
   const alt = /^!\[Uploading (.*)…\]/.exec(placeholder)?.[1] ?? "";
   return body.replace(placeholder, () => `![${alt}](${url})`);
 }

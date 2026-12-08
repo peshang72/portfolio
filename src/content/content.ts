@@ -163,6 +163,14 @@ export type ProjectOperations = {
    * this slug is not Published or it is the only Published Project.
    */
   getNextPublishedProject(slug: string): Promise<Project | null>;
+  /**
+   * The Published Project a Case Study will lead to once it is Published, so
+   * a Draft's preview ends as Visitors will see it: the next Published one
+   * after it in the Owner's order, wrapping. Null for an unknown slug, or when
+   * no other Project is Published. Only the Owner may ask, as it reads Drafts.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  getNextPublishedProjectForPreview(slug: string): Promise<Project | null>;
 };
 
 /** A choice the Owner made either saves, or is refused with a reason and saves nothing. */

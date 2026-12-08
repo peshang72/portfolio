@@ -41,10 +41,18 @@ describe("a file dropped into the Case Study body", () => {
     expect(finishUpload(done, first.placeholder, `${url}?1`)).toBe(`![one](${url}?1)\n\n![one](${url}?2)`);
   });
 
-  it("is taken out again when its upload fails", () => {
-    const { body, placeholder } = startUpload("Intro\n\nOutro", 7, 1, "a.png");
-    expect(finishUpload(body, placeholder, null)).not.toContain(placeholder);
-    expect(finishUpload(body, placeholder, null)).toMatch(/^Intro\n+Outro$/);
+  it("is taken out again when its upload fails, with the blank lines it brought", () => {
+    const between = startUpload("Intro\n\nOutro", 7, 1, "a.png");
+    expect(finishUpload(between.body, between.placeholder, null)).toBe("Intro\n\nOutro");
+
+    const split = startUpload("Before after", 6, 1, "a.png");
+    expect(finishUpload(split.body, split.placeholder, null)).toBe("Before\n\nafter");
+
+    const atEnd = startUpload("Intro", 5, 1, "a.png");
+    expect(finishUpload(atEnd.body, atEnd.placeholder, null)).toBe("Intro");
+
+    const alone = startUpload("", 0, 1, "a.png");
+    expect(finishUpload(alone.body, alone.placeholder, null)).toBe("");
   });
 
   it("leaves the body alone if the Owner deleted the placeholder meanwhile", () => {

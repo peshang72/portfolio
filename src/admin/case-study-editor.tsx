@@ -1,23 +1,13 @@
 "use client";
 
-import { useDeferredValue, useId, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useDeferredValue, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { acceptedHint, checkUpload } from "@/media/upload-rules";
 import { CaseStudyBody } from "@/site/case-study-body";
 import { finishUpload, placeholderFor, startUpload } from "./body-media";
 import { inputBase } from "./form-field";
+import { endOfChange, keepCaret } from "./keep-caret";
+import { textareaOffsetAt } from "./textarea-offset";
 import { uploadFile } from "./upload-file";
-
-type CaretPosition = { offsetNode: Node; offset: number };
-
-/**
- * Where in the text a file was dropped. Browsers that can say which character
- * is under the pointer do; any other puts it at the caret.
- */
-function offsetAt(textarea: HTMLTextAreaElement, x: number, y: number): number {
-  const doc = document as Document & { caretPositionFromPoint?: (x: number, y: number) => CaretPosition | null };
-  const position = doc.caretPositionFromPoint?.(x, y);
-  return position?.offsetNode === textarea ? position.offset : textarea.selectionStart;
-}
 
 const hasFiles = (transfer: DataTransfer) => Array.from(transfer.types).includes("Files");
 
@@ -43,6 +33,9 @@ export function CaseStudyEditor({
   error?: string;
 }) {
   const id = useId();
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  // The body and the Owner's selection before an upload changed the text, so the caret is put back afterwards.
+  const selectionBefore = useRef<{ body: string; start: number; end: number; toEndOfChange: boolean } | null>(null);
   const nextUpload = useRef(1);
   const running = useRef(0);
   const [uploading, setUploading] = useState(0);
@@ -50,6 +43,34 @@ export function CaseStudyEditor({
   const [dragging, setDragging] = useState(false);
   // Typing stays quick in a long body: the preview catches up between keystrokes.
   const preview = useDeferredValue(value);
+
+  /**
+   * Changes the body for an upload. The caret goes after the new text when a
+   * file was just dropped or pasted, and otherwise stays where the Owner left
+   * it, rather than jumping to the end as it would.
+   */
+  function changeForUpload(update: (body: string) => string, { toEndOfChange = false } = {}) {
+    const element = textarea.current;
+    // Read from the page, as the Owner's typing may be newer than the last render.
+    if (element) {
+      selectionBefore.current = { body: element.value, start: element.selectionStart, end: element.selectionEnd, toEndOfChange };
+    }
+    onChange(update);
+  }
+
+  useLayoutEffect(() => {
+    const before = selectionBefore.current;
+    selectionBefore.current = null;
+    const element = textarea.current;
+    if (!before || !element || before.body === value) return;
+    if (before.toEndOfChange) {
+      const caret = endOfChange(before.body, value);
+      element.focus();
+      element.setSelectionRange(caret, caret);
+    } else if (document.activeElement === element) {
+      element.setSelectionRange(keepCaret(before.body, value, before.start), keepCaret(before.body, value, before.end));
+    }
+  }, [value]);
 
   function changeUploading(by: number) {
     running.current += by;
@@ -70,7 +91,7 @@ export function CaseStudyEditor({
       });
     if (started.length === 0) return;
     // Placed one after another, so several files keep the order they were dropped in.
-    onChange((body) =>
+    changeForUpload((body) =>
       started.reduce(
         ({ text, position }, { file, uploadId }) => {
           const start = startUpload(text, position, uploadId, file.name);
@@ -78,13 +99,14 @@ export function CaseStudyEditor({
         },
         { text: body, position: at },
       ).text,
+      { toEndOfChange: true },
     );
     changeUploading(started.length);
     await Promise.all(
       started.map(async ({ file, placeholder }) => {
         const uploaded = await uploadFile("body", file, () => {});
         if (!uploaded.ok) setRefusal(`${file.name}: ${uploaded.message}`);
-        onChange((body) => finishUpload(body, placeholder, uploaded.ok ? uploaded.url : null));
+        changeForUpload((body) => finishUpload(body, placeholder, uploaded.ok ? uploaded.url : null));
         changeUploading(-1);
       }),
     );
@@ -96,7 +118,7 @@ export function CaseStudyEditor({
     // Some drags say they carry files but hand over none: the browser drops their text as usual.
     if (files.length === 0) return;
     event.preventDefault();
-    void upload(files, offsetAt(event.currentTarget, event.clientX, event.clientY));
+    void upload(files, textareaOffsetAt(event.currentTarget, event.clientX, event.clientY));
   }
 
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
@@ -120,10 +142,12 @@ export function CaseStudyEditor({
       <p id={`${id}-hint`} className="mt-1 text-xs text-muted">
         Written in Markdown: ## for a heading, **bold**, - for a list, [text](https://…) for a link. Drop or paste
         pictures and videos into the text to add them where they land ({acceptedHint("body")}); videos play muted, on
-        a loop.
+        a loop. A video from another site whose address doesn&apos;t end in .mp4 or .webm: ![description](address
+        &quot;video&quot;).
       </p>
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         <textarea
+          ref={textarea}
           id={id}
           name={name}
           value={value}

@@ -94,6 +94,16 @@ export function projectOperations({ db, assertOwner, refresh }: ProjectOperation
       return published[(index + 1) % published.length];
     },
 
+    async getNextPublishedProjectForPreview(slug) {
+      assertOwner();
+      const all = await db.select().from(project).orderBy(...ownersOrder);
+      const index = all.findIndex((p) => p.slug === slug);
+      if (index === -1) return null;
+      // Every other Project, starting after this one and wrapping round.
+      const after = [...all.slice(index + 1), ...all.slice(0, index)];
+      return after.find((p) => p.status === "published") ?? null;
+    },
+
     async getPublishedProject(slug) {
       const [row] = await db
         .select()

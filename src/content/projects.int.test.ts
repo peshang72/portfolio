@@ -488,6 +488,33 @@ describe("the next project after a Case Study", () => {
     expect(await asVisitor().getNextPublishedProject("draft-work")).toBeNull();
     expect(await asVisitor().getNextPublishedProject("nothing-here")).toBeNull();
   });
+
+  describe("in a Draft's preview", () => {
+    it("is the Published Project the Draft will lead to once Published, in the Owner's order", async () => {
+      const [salon] = await published("Hair Salon");
+      const { id: draft } = await created({ title: "Draft work" });
+      const [chess, octa] = await published("Chess Analyzer", "Octa site");
+      await asOwner().reorderProjects([salon, draft, octa, chess]);
+
+      expect(await asOwner().getNextPublishedProjectForPreview("draft-work")).toMatchObject({ title: "Octa site" });
+    });
+
+    it("wraps to the first Published Project, and is none when no other is Published", async () => {
+      await published("Hair Salon");
+      await created({ title: "Draft work" });
+
+      expect(await asOwner().getNextPublishedProjectForPreview("draft-work")).toMatchObject({ title: "Hair Salon" });
+      expect(await asOwner().getNextPublishedProjectForPreview("hair-salon")).toBeNull();
+      expect(await asOwner().getNextPublishedProjectForPreview("nothing-here")).toBeNull();
+    });
+
+    it.each(sessionsThatAreNotTheOwner)("is refused for %s", async (_, contentAs) => {
+      await published("Hair Salon");
+      await created({ title: "Draft work" });
+
+      await expect(contentAs().getNextPublishedProjectForPreview("draft-work")).rejects.toThrow(NotOwnerError);
+    });
+  });
 });
 
 describe("the seed", () => {
