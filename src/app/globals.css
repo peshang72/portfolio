@@ -35,6 +35,20 @@ body {
   color: var(--foreground);
 }
 
+/*
+ * The public site's background (SiteBackground): a still glow of the accent
+ * colour, over which the flowing lines are drawn. Under reduced motion it is
+ * all there is.
+ */
+.site-backdrop {
+  /* The screen at its tallest, so it never resizes as a phone's address bar shows and hides; 100vh where lvh is unknown. */
+  height: 100vh;
+  height: 100lvh;
+  background:
+    radial-gradient(ellipse 70% 55% at 85% 10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 10% 95%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%);
+}
+
 ::selection {
   background: color-mix(in srgb, var(--accent) 35%, transparent);
 }

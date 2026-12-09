@@ -4,6 +4,7 @@ import { visitorProfile } from "@/content/visitor-content";
 import { safeAccentColour } from "@/site/accent";
 import { PillNav } from "@/site/pill-nav";
 import { MobileHeader, ProfileCard } from "@/site/profile-card";
+import { SiteBackground } from "@/site/site-background";
 
 /**
  * The public layout: the Profile card fixed on the left on desktop (a compact
@@ -25,7 +26,8 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
   const profile = await visitorProfile();
   if (!profile) throw new Error("There is no Profile yet: run `pnpm db:seed`.");
   return (
-    <div style={{ "--accent": safeAccentColour(profile.accentColour) } as CSSProperties}>
+    // Isolated, so the background sits behind the site's content and nothing else.
+    <div className="isolate" style={{ "--accent": safeAccentColour(profile.accentColour) } as CSSProperties}>
       {/* Past the Profile card and the nav, for keyboard Visitors. */}
       <a
         href="#main"
@@ -33,6 +35,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
+      <SiteBackground />
       <ProfileCard profile={profile} />
       <MobileHeader profile={profile} />
       <PillNav />
