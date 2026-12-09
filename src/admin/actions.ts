@@ -6,23 +6,27 @@ import { appAuth } from "@/auth/auth";
 import { requireOwner, signInPath } from "@/auth/owner-session";
 import { ownerContent } from "./owner-content";
 import { profileUpdateFromForm } from "./profile-form-data";
-import { projectPath, projectsPath } from "./paths";
+import { projectPath, projectsPath, timelinePath } from "./paths";
 import { projectInputFromForm } from "./project-form-data";
+import { timelineEntryInputFromForm } from "./timeline-form-data";
 import { del } from "@vercel/blob";
 import {
   NotOwnerError,
   ProjectNotFoundError,
+  TimelineEntryNotFoundError,
   type Content,
   type OwnerChoiceResult,
   type ProfileFile,
 } from "@/content/content";
 import type { ProfileErrors } from "@/content/profile-validation";
 import type { ProjectErrors } from "@/content/project-validation";
+import type { TimelineEntryErrors } from "@/content/timeline-validation";
 import { isStoredFileUrl, isStoredUploadUrl, isUploadUse } from "@/media/upload-rules";
 
 /**
- * Runs a write as the Owner. Anyone else is sent to sign-in; a Project that
- * no longer exists (deleted in another tab) sends the Owner back to the list.
+ * Runs a write as the Owner. Anyone else is sent to sign-in; a Project or
+ * Timeline Entry that no longer exists (deleted in another tab) sends the
+ * Owner back to its list.
  */
 async function asOwner<T>(write: (content: Content) => Promise<T>): Promise<T> {
   const session = await requireOwner();
@@ -31,6 +35,7 @@ async function asOwner<T>(write: (content: Content) => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof NotOwnerError) redirect(signInPath);
     if (error instanceof ProjectNotFoundError) redirect(projectsPath);
+    if (error instanceof TimelineEntryNotFoundError) redirect(timelinePath);
     throw error;
   }
 }
@@ -140,4 +145,43 @@ export async function reorderProjects(projectIds: number[]): Promise<OwnerChoice
     return { ok: false, error: "That order could not be read. Reload and try again." };
   }
   return asOwner((content) => content.reorderProjects(projectIds));
+}
+
+export type SaveTimelineEntryState =
+  | { status: "idle" }
+  | { status: "saved"; savedAt: number }
+  | { status: "invalid"; errors: TimelineEntryErrors };
+
+/**
+ * Saves the Timeline Entry form: creates one when entryId is null, and then
+ * goes back to the Timeline, or updates it. The content module refreshes the
+ * home page on success.
+ */
+export async function saveTimelineEntry(
+  entryId: number | null,
+  _previous: SaveTimelineEntryState,
+  form: FormData,
+): Promise<SaveTimelineEntryState> {
+  const input = timelineEntryInputFromForm(form);
+  const result = await asOwner((content) =>
+    entryId === null ? content.createTimelineEntry(input) : content.updateTimelineEntry(entryId, input),
+  );
+  if (!result.ok) return { status: "invalid", errors: result.errors };
+  if (entryId === null) redirect(timelinePath);
+  return { status: "saved", savedAt: Date.now() };
+}
+
+/** Deletes a Timeline Entry, once the Owner has confirmed, and goes back to the Timeline. */
+export async function deleteTimelineEntry(entryId: number) {
+  await asOwner((content) => content.deleteTimelineEntry(entryId));
+  redirect(timelinePath);
+}
+
+/** Saves the order the Owner dragged the Timeline into: every entry's id, first to last. */
+export async function reorderTimelineEntries(entryIds: number[]): Promise<OwnerChoiceResult> {
+  // Anything can arrive from the browser: only a list of ids reaches the content module.
+  if (!Array.isArray(entryIds) || !entryIds.every(Number.isSafeInteger)) {
+    return { ok: false, error: "That order could not be read. Reload and try again." };
+  }
+  return asOwner((content) => content.reorderTimelineEntries(entryIds));
 }

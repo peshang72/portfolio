@@ -1,10 +1,11 @@
 // The Projects half of the content module. createContent (content.ts) puts
 // these operations on the one Content interface; nothing else calls them.
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { project, type ProjectStatus } from "@/db/schema";
 import type { ProjectInput, ProjectOperations, PublishedProjectsFilter } from "./content";
 import { contentTags, type ContentTag } from "./content-tags";
+import { lastPosition, inOwnersOrder, reorderRows } from "./order";
 import { checkProjectInput } from "./project-validation";
 
 /** A write or Owner read named a Project that does not exist, perhaps one just deleted. */
@@ -17,8 +18,8 @@ export class ProjectNotFoundError extends Error {
 
 const isPublished = eq(project.status, "published");
 
-/** The order the Owner put Projects in: by position, oldest first on a tie. */
-const ownersOrder = [asc(project.position), asc(project.id)];
+/** The order the Owner put Projects in. */
+const ownersOrder = inOwnersOrder(project);
 
 /** A to Z ignoring case, so "drizzle" sorts beside "Docker", not after "Zod". */
 const alphabetically = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
@@ -37,12 +38,6 @@ const staleOrder = {
   ok: false,
   error: "The Projects changed since this list was loaded. Reload and try again.",
 } as const;
-
-/** Whether the order names every id exactly once, and nothing else. */
-function namesEachOnce(order: number[], ids: number[]) {
-  const named = new Set(order);
-  return order.length === ids.length && named.size === ids.length && ids.every((id) => named.has(id));
-}
 
 /** Postgres's code for a unique constraint violation. */
 const uniqueViolation = "23505";
@@ -133,7 +128,7 @@ export function projectOperations({ db, assertOwner, refresh }: ProjectOperation
           .insert(project)
           .values({
             ...checked.columns,
-            position: sql`(select coalesce(max(${project.position}), -1) + 1 from ${project})`,
+            position: lastPosition(project),
           })
           .returning({ id: project.id, slug: project.slug }),
       );
@@ -225,20 +220,7 @@ export function projectOperations({ db, assertOwner, refresh }: ProjectOperation
 
     async reorderProjects(ids) {
       assertOwner();
-      const saved = await db.transaction(async (tx) => {
-        // Locked, so two reorders close together are saved one after the other.
-        const current = await tx.select({ id: project.id }).from(project).for("update");
-        if (!namesEachOnce(ids, current.map((row) => row.id))) return false;
-        if (ids.length > 0) {
-          const order = sql`array[${sql.join(ids.map((id) => sql`${id}`), sql`, `)}]::integer[]`;
-          // Only the listed ids: a Project created since the check keeps its place at the end.
-          await tx
-            .update(project)
-            .set({ position: sql`array_position(${order}, ${project.id}) - 1` })
-            .where(sql`${project.id} = any(${order})`);
-        }
-        return true;
-      });
+      const saved = await reorderRows(db, project, ids);
       if (!saved) return staleOrder;
       refresh(contentTags.projects);
       return { ok: true };

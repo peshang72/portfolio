@@ -7,6 +7,14 @@ export const inputBase =
   "rounded-xl border border-hairline bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted/60 focus:border-accent/60 focus:outline-none aria-[invalid=true]:border-red-400/60";
 export const inputClass = `${inputBase} mt-2 block w-full`;
 
+/** A pill-shaped button: colours are left to each use. */
+export const pillButton =
+  "inline-flex h-10 items-center rounded-full px-4 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60";
+
+/** A round button holding one symbol, like a list row's Move buttons. */
+export const iconButton =
+  "inline-flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-white/10 hover:text-foreground disabled:pointer-events-none disabled:opacity-30";
+
 /** A labelled field with an optional hint and error, both tied to its input for screen readers. */
 export function Field({
   label,

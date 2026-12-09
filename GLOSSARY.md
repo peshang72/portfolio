@@ -37,8 +37,12 @@ Facts about the Owner shown across the site: name, role, bio, hero text, photo, 
 _Avoid_: about, bio (bio is one field of the Profile)
 
 **Timeline Entry**
-One dated item of the Owner's history, either a job (experience) or a qualification (education).
+One dated item of the Owner's history, either a job (experience) or a qualification (education). An entry with no end date is current, and reads "Present".
 _Avoid_: resume item, job
+
+**Timeline**
+Every Timeline Entry, in the order the Owner put them: the home page's Experience and Education section.
+_Avoid_: resume, CV (the CV is a file on the Profile)
 
 **Technology**
 One entry in a Project's stack, such as Next.js or Postgres. Visitors filter the Projects by Technology on /projects; only Technologies a Published Project uses are offered.

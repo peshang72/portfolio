@@ -4,7 +4,9 @@ import { AdminHeader } from "@/admin/admin-header";
 import { AdminPage } from "@/admin/admin-page";
 import { ownerContent } from "@/admin/owner-content";
 import { projectsPath } from "@/admin/paths";
-import { DeleteButton, PublishButton, StatusBadge } from "@/admin/project-controls";
+import { deleteProject } from "@/admin/actions";
+import { DeleteButton } from "@/admin/delete-button";
+import { PublishButton, StatusBadge } from "@/admin/project-controls";
 import { ProjectForm } from "@/admin/project-form";
 import { requireOwner } from "@/auth/owner-session";
 import { caseStudyPath, projectsPagePath } from "@/site/paths";
@@ -58,7 +60,10 @@ async function EditProject({ params }: Pick<PageProps<"/admin/projects/[id]">, "
       <ProjectForm project={project} />
 
       <section aria-label="Danger zone" className="mt-12 border-t border-hairline pt-6">
-        <DeleteButton projectId={project.id} title={project.title} />
+        <DeleteButton
+          question={`Delete “${project.title}” and its cover for good?`}
+          onDelete={deleteProject.bind(null, project.id)}
+        />
       </section>
     </>
   );

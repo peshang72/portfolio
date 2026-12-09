@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { signOut } from "./actions";
-import { projectsPath } from "./paths";
+import { projectsPath, timelinePath } from "./paths";
 
 const headerButton =
   "inline-flex h-10 items-center rounded-full border border-hairline px-4 text-sm text-muted transition-colors hover:text-foreground";
@@ -8,6 +8,7 @@ const headerButton =
 const sections = [
   { id: "profile", label: "Profile", href: "/admin" },
   { id: "projects", label: "Projects", href: projectsPath },
+  { id: "timeline", label: "Timeline", href: timelinePath },
 ] as const;
 
 /** Admin's header on every page: where the Owner is, the admin sections, the site, and sign-out. */

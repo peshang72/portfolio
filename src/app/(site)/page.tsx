@@ -1,14 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { visitorFeaturedProjects } from "@/content/visitor-content";
+import { visitorFeaturedProjects, visitorTimeline } from "@/content/visitor-content";
 import { RestoreListScroll } from "@/site/list-return";
 import { ProjectCard } from "@/site/project-card";
 import { homePath } from "@/site/paths";
 import { homeSections } from "@/site/sections";
+import { TimelineTrack } from "@/site/timeline-track";
 
 /** What each home page section shows; sections not here are placeholders for later work. */
 const sectionContent: Partial<Record<string, ReactNode>> = {
   projects: <FeaturedProjects />,
+  experience: <Timeline />,
 };
 
 /** The home page: an anchored section for each part of the Portfolio. */
@@ -27,7 +29,7 @@ export default function Home() {
             {String(index + 1).padStart(2, "0")}
           </p>
           <h2 id={`${section.id}-heading`} className="mt-3 text-2xl font-semibold tracking-tight">
-            {section.label}
+            {section.heading ?? section.label}
           </h2>
           {sectionContent[section.id]}
           {section.more && (
@@ -54,4 +56,11 @@ async function FeaturedProjects() {
       ))}
     </ul>
   );
+}
+
+/** The Owner's experience and education, in their order. Shows nothing until there is an entry. */
+async function Timeline() {
+  const entries = await visitorTimeline();
+  if (entries.length === 0) return null;
+  return <TimelineTrack entries={entries} />;
 }

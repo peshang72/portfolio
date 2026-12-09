@@ -6,6 +6,8 @@ export const contentTags = {
   profile: "profile",
   /** The Projects list and every Case Study. */
   projects: "projects",
+  /** The home page's Experience and Education Timeline. */
+  timeline: "timeline",
 } as const;
 
 export type ContentTag = (typeof contentTags)[keyof typeof contentTags];

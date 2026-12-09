@@ -2,12 +2,14 @@
 // pages and admin actions both go through it; nothing else reads or writes
 // content tables.
 import type { Db } from "@/db/client";
-import { profile, type MediaKind, type project } from "@/db/schema";
+import { profile, type MediaKind, type project, type TimelineKind } from "@/db/schema";
 import { contentTags, type ContentTag } from "./content-tags";
 import { checkProfileUpdate, type ProfileErrors } from "./profile-validation";
 import type { ProjectErrors } from "./project-validation";
 import { ProjectNotFoundError, projectOperations } from "./projects";
 import type { Session } from "./session";
+import { TimelineEntryNotFoundError, timelineOperations } from "./timeline";
+import type { TimelineEntryErrors } from "./timeline-validation";
 
 /** The Owner's Profile, as every read returns it. */
 export type Profile = Omit<typeof profile.$inferSelect, "id" | "updatedAt">;
@@ -41,7 +43,7 @@ export type ContentOptions = {
   refresh: (tag: ContentTag) => void;
 };
 
-export type Content = ProjectOperations & {
+export type Content = ProjectOperations & TimelineOperations & {
   /** The Owner's Profile, or null before one has been seeded. */
   getProfile(): Promise<Profile | null>;
   /**
@@ -189,6 +191,66 @@ export type OwnerChoiceResult = { ok: true } | { ok: false; error: string };
 
 export { ProjectNotFoundError };
 
+/**
+ * A Timeline Entry, as every read returns it. Months are YYYY-MM; an entry
+ * with no end month is current, and reads "Present".
+ */
+export type TimelineEntry = {
+  id: number;
+  kind: TimelineKind;
+  title: string;
+  organisation: string;
+  startMonth: string;
+  endMonth: string | null;
+  description: string;
+};
+
+/** Every field of a Timeline Entry the Owner fills in. */
+export type TimelineEntryInput = Omit<TimelineEntry, "id">;
+
+/** Creating a Timeline Entry either saves it, or explains each invalid field and saves nothing. */
+export type TimelineEntrySaveResult = { ok: true; id: number } | { ok: false; errors: TimelineEntryErrors };
+
+/** Updating a Timeline Entry either saves it, or explains each invalid field and saves nothing. */
+export type TimelineEntryUpdateResult = { ok: true } | { ok: false; errors: TimelineEntryErrors };
+
+export type TimelineOperations = {
+  /** Every Timeline Entry, in the Owner's order. */
+  listTimelineEntries(): Promise<TimelineEntry[]>;
+  /**
+   * Create a Timeline Entry, after every other one: only the Owner may.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  createTimelineEntry(input: TimelineEntryInput): Promise<TimelineEntrySaveResult>;
+  /**
+   * One Timeline Entry, or null when there is no such entry: only the Owner
+   * reads entries one at a time, to edit them.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  getTimelineEntry(id: number): Promise<TimelineEntry | null>;
+  /**
+   * Save every field of a Timeline Entry, keeping its place: only the Owner may.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws TimelineEntryNotFoundError when there is no such entry.
+   */
+  updateTimelineEntry(id: number, input: TimelineEntryInput): Promise<TimelineEntryUpdateResult>;
+  /**
+   * Delete a Timeline Entry for good: only the Owner may, and admin asks them to confirm first.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws TimelineEntryNotFoundError when there is no such entry.
+   */
+  deleteTimelineEntry(id: number): Promise<void>;
+  /**
+   * Put every Timeline Entry in this order, in one step: only the Owner may.
+   * The list must name every entry exactly once; anything else, such as a
+   * list from before another entry was created, is refused and nothing changes.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  reorderTimelineEntries(ids: number[]): Promise<OwnerChoiceResult>;
+};
+
+export { TimelineEntryNotFoundError };
+
 /** The files on the Profile: the Owner's photo and CV. */
 export type ProfileFile = "photo" | "cv";
 
@@ -201,6 +263,7 @@ export function createContent({ db, session, ownerGithubAccountId, refresh }: Co
 
   return {
     ...projectOperations({ db, assertOwner, refresh }),
+    ...timelineOperations({ db, assertOwner, refresh }),
 
     async updateProfile(update) {
       assertOwner();

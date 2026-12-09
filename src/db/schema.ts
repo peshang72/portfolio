@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, jsonb, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export type SocialLink = { label: string; url: string };
 
@@ -65,6 +65,31 @@ export const project = pgTable(
     check("project_cover_has_kind", sql`(${table.coverUrl} is null) = (${table.coverKind} is null)`),
     check("project_featured_is_published", sql`not ${table.featured} or ${table.status} = 'published'`),
   ],
+);
+
+/** What a Timeline Entry is: a job, or a qualification. */
+export const timelineKind = pgEnum("timeline_kind", ["experience", "education"]);
+export type TimelineKind = (typeof timelineKind.enumValues)[number];
+
+/** One dated item of the Owner's history. Dates are the first of their month: the Timeline shows months. */
+export const timelineEntry = pgTable(
+  "timeline_entry",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    kind: timelineKind().notNull(),
+    title: text().notNull(),
+    organisation: text().notNull(),
+    /** As YYYY-MM-DD. */
+    startDate: date().notNull(),
+    /** As YYYY-MM-DD. None means the entry is current: it reads "Present". */
+    endDate: date(),
+    description: text().notNull().default(""),
+    /** Visitors see Timeline Entries in ascending position. */
+    position: integer().notNull().default(0),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [check("timeline_entry_ends_after_start", sql`${table.endDate} is null or ${table.endDate} >= ${table.startDate}`)],
 );
 
 // Sign-in tables, in the shape better-auth expects (src/auth/auth.ts). Only

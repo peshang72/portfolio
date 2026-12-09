@@ -50,3 +50,10 @@ export async function visitorNextProject(slug: string) {
   cacheTag(contentTags.projects);
   return visitorContent().getNextPublishedProject(slug);
 }
+
+/** The Owner's Timeline Entries, for the home page, in the Owner's order. */
+export async function visitorTimeline() {
+  "use cache";
+  cacheTag(contentTags.timeline);
+  return visitorContent().listTimelineEntries();
+}
