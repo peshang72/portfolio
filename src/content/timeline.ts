@@ -1,10 +1,10 @@
 // The Timeline half of the content module. createContent (content.ts) puts
 // these operations on the one Content interface; nothing else calls them.
 import { eq } from "drizzle-orm";
-import type { Db } from "@/db/client";
 import { timelineEntry } from "@/db/schema";
 import type { TimelineEntry, TimelineEntryInput, TimelineOperations } from "./content";
-import { contentTags, type ContentTag } from "./content-tags";
+import { contentTags } from "./content-tags";
+import type { OperationsOptions } from "./operations";
 import { lastPosition, inOwnersOrder, reorderRows } from "./order";
 import { checkTimelineEntryInput } from "./timeline-validation";
 
@@ -56,15 +56,8 @@ function entryFrom({ startDate, endDate, ...row }: Row): TimelineEntry {
   return { ...row, startMonth: monthOf(startDate), endMonth: endDate && monthOf(endDate) };
 }
 
-type TimelineOperationsOptions = {
-  db: Db;
-  /** Throws NotOwnerError unless the session is the Owner's. */
-  assertOwner: () => void;
-  refresh: (tag: ContentTag) => void;
-};
-
 /** Every write refreshes the home page's Timeline. */
-export function timelineOperations({ db, assertOwner, refresh }: TimelineOperationsOptions): TimelineOperations {
+export function timelineOperations({ db, assertOwner, refresh }: OperationsOptions): TimelineOperations {
   return {
     async listTimelineEntries() {
       const rows = await db.select(columns).from(timelineEntry).orderBy(...ownersOrder);

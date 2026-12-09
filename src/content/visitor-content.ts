@@ -57,3 +57,17 @@ export async function visitorTimeline() {
   cacheTag(contentTags.timeline);
   return visitorContent().listTimelineEntries();
 }
+
+/** The Owner's Skills, for the home page: grouped, in the Owner's order. */
+export async function visitorSkillGroups() {
+  "use cache";
+  cacheTag(contentTags.skills);
+  return visitorContent().listSkillGroups();
+}
+
+/** The Owner's Services, for the home page, in the Owner's order. */
+export async function visitorServices() {
+  "use cache";
+  cacheTag(contentTags.services);
+  return visitorContent().listServices();
+}

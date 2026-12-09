@@ -7,6 +7,7 @@ import type { TimelineKind } from "@/db/schema";
 import { timelineKindLabels } from "@/site/timeline-kind";
 import { saveTimelineEntry, type SaveTimelineEntryState } from "./actions";
 import { Field, inputClass } from "./form-field";
+import { FormStatus } from "./form-status";
 import { timelineFields } from "./timeline-form-data";
 
 type TextField = "title" | "organisation" | "startMonth" | "endMonth" | "description";
@@ -25,13 +26,6 @@ const valuesOf = ({ kind, title, organisation, startMonth, endMonth, description
   endMonth: endMonth ?? "",
   description,
 });
-
-function Status({ state, pending }: { state: SaveTimelineEntryState; pending: boolean }) {
-  if (pending) return <span className="text-muted">Saving…</span>;
-  if (state.status === "saved") return <span className="text-emerald-300">Saved.</span>;
-  if (state.status === "invalid") return <span className="text-red-300">Nothing was saved. Fix the fields marked above.</span>;
-  return null;
-}
 
 /**
  * Adds a Timeline Entry (with no entry) or edits one. Inputs are controlled,
@@ -96,18 +90,7 @@ export function TimelineForm({ entry }: { entry: TimelineEntry | null }) {
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="submit"
-          disabled={pending}
-          className="inline-flex h-11 items-center rounded-full bg-accent px-6 text-sm font-medium text-background transition-colors hover:bg-accent/85 disabled:opacity-60"
-        >
-          {entry ? "Save entry" : "Add entry"}
-        </button>
-        <p aria-live="polite" className="text-sm">
-          <Status state={state} pending={pending} />
-        </p>
-      </div>
+      <FormStatus state={state} pending={pending} submit={entry ? "Save entry" : "Add entry"} />
     </form>
   );
 }

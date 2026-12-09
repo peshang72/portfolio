@@ -5,6 +5,7 @@ import { AdminPage } from "@/admin/admin-page";
 import { ownerContent } from "@/admin/owner-content";
 import { newTimelineEntryPath } from "@/admin/paths";
 import { TimelineList } from "@/admin/timeline-list";
+import { newButton } from "@/admin/styles";
 import { requireOwner } from "@/auth/owner-session";
 
 export const metadata: Metadata = { title: "Timeline · Admin" };
@@ -31,7 +32,7 @@ async function OwnerTimeline() {
           </p>
           <Link
             href={newTimelineEntryPath}
-            className="inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-medium text-background transition-colors hover:bg-accent/85"
+            className={newButton}
           >
             New entry
           </Link>

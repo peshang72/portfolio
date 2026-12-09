@@ -1,4 +1,4 @@
-// The Owner's order, shared by every content table the Owner reorders: Projects and Timeline Entries.
+// The Owner's order, shared by every content table the Owner reorders: Projects, Timeline Entries, Skills and Services.
 import { asc, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "@/db/client";

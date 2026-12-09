@@ -1,10 +1,10 @@
 // The Projects half of the content module. createContent (content.ts) puts
 // these operations on the one Content interface; nothing else calls them.
 import { and, eq, sql } from "drizzle-orm";
-import type { Db } from "@/db/client";
 import { project, type ProjectStatus } from "@/db/schema";
 import type { ProjectInput, ProjectOperations, PublishedProjectsFilter } from "./content";
-import { contentTags, type ContentTag } from "./content-tags";
+import { contentTags } from "./content-tags";
+import type { OperationsOptions } from "./operations";
 import { lastPosition, inOwnersOrder, reorderRows } from "./order";
 import { checkProjectInput } from "./project-validation";
 
@@ -66,19 +66,12 @@ function columnsFrom(input: ProjectInput) {
   return { ok: true as const, columns: { ...fields, coverUrl: cover?.url ?? null, coverKind: cover?.kind ?? null } };
 }
 
-type ProjectOperationsOptions = {
-  db: Db;
-  /** Throws NotOwnerError unless the session is the Owner's. */
-  assertOwner: () => void;
-  refresh: (tag: ContentTag) => void;
-};
-
 /**
  * Every write refreshes the public Projects pages: the list and every Case
  * Study share one tag, so a renamed slug or an unpublished Project disappears
  * from both at once.
  */
-export function projectOperations({ db, assertOwner, refresh }: ProjectOperationsOptions): ProjectOperations {
+export function projectOperations({ db, assertOwner, refresh }: OperationsOptions): ProjectOperations {
   const listPublishedProjects = ({ technology }: PublishedProjectsFilter = {}) => {
     // jsonb containment: the stack array holds this exact string.
     const usesTechnology = technology ? sql`${project.stack} @> ${JSON.stringify([technology])}::jsonb` : undefined;

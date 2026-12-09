@@ -1,5 +1,6 @@
 import type { TimelineEntryInput } from "@/content/content";
 import type { TimelineKind } from "@/db/schema";
+import { formText } from "./form-text";
 
 /** The form's field names. */
 export const timelineFields = {
@@ -11,11 +12,6 @@ export const timelineFields = {
   description: "description",
 } as const satisfies Record<keyof TimelineEntryInput, string>;
 
-const text = (form: FormData, name: string) => {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
-};
-
 /**
  * Reads the submitted Timeline Entry form as input. A blank end month means
  * the entry is current. The kind is passed on as sent; tidying and checking
@@ -23,11 +19,11 @@ const text = (form: FormData, name: string) => {
  */
 export function timelineEntryInputFromForm(form: FormData): TimelineEntryInput {
   return {
-    kind: text(form, timelineFields.kind) as TimelineKind,
-    title: text(form, timelineFields.title),
-    organisation: text(form, timelineFields.organisation),
-    startMonth: text(form, timelineFields.startMonth),
-    endMonth: text(form, timelineFields.endMonth).trim() || null,
-    description: text(form, timelineFields.description),
+    kind: formText(form, timelineFields.kind) as TimelineKind,
+    title: formText(form, timelineFields.title),
+    organisation: formText(form, timelineFields.organisation),
+    startMonth: formText(form, timelineFields.startMonth),
+    endMonth: formText(form, timelineFields.endMonth).trim() || null,
+    description: formText(form, timelineFields.description),
   };
 }

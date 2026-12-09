@@ -92,6 +92,31 @@ export const timelineEntry = pgTable(
   (table) => [check("timeline_entry_ends_after_start", sql`${table.endDate} is null or ${table.endDate} >= ${table.startDate}`)],
 );
 
+/** A technology or ability the Owner lists, in a group such as "Frontend". */
+export const skill = pgTable("skill", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull(),
+  /** Skills with the same group are shown together; groups appear in the order of their first Skill. */
+  group: text().notNull(),
+  /** Visitors see Skills in ascending position, within their group. */
+  position: integer().notNull().default(0),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Something the Owner offers to clients. */
+export const service = pgTable("service", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  title: text().notNull(),
+  description: text().notNull().default(""),
+  /** One of the site's service icons by name (src/content/service-icons.ts), or none. */
+  icon: text(),
+  /** Visitors see Services in ascending position. */
+  position: integer().notNull().default(0),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
 // Sign-in tables, in the shape better-auth expects (src/auth/auth.ts). Only
 // the Owner can ever have a row in authUser: every other GitHub account is
 // refused before one is created.

@@ -49,7 +49,7 @@ One entry in a Project's stack, such as Next.js or Postgres. Visitors filter the
 _Avoid_: tag, tool
 
 **Skill**
-A technology or ability the Owner lists on the Profile, independent of any Project's stack. A Skill is not a Technology, though they often share a name.
+A technology or ability the Owner lists on the Profile, independent of any Project's stack. A Skill is not a Technology, though they often share a name. Each Skill belongs to one group the Owner names, such as Frontend; the home page shows Skills group by group, each group where its first Skill is in the Owner's order.
 
 **Service**
 Something the Owner offers to clients.

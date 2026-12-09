@@ -1,5 +1,6 @@
 import type { ProjectInput } from "@/content/content";
 import type { MediaKind } from "@/db/schema";
+import { formText } from "./form-text";
 
 /** The form's field names. The cover is two hidden fields, filled in when its upload finishes. */
 export const projectFields = {
@@ -16,12 +17,7 @@ export const projectFields = {
   body: "body",
 } as const;
 
-const text = (form: FormData, name: string) => {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
-};
-
-const optional = (form: FormData, name: string) => text(form, name).trim() || null;
+const optional = (form: FormData, name: string) => formText(form, name).trim() || null;
 
 /**
  * Reads the submitted Project form as input. The stack is one comma-separated
@@ -30,18 +26,18 @@ const optional = (form: FormData, name: string) => text(form, name).trim() || nu
  */
 export function projectInputFromForm(form: FormData): ProjectInput {
   const coverUrl = optional(form, projectFields.coverUrl);
-  const year = text(form, projectFields.year).trim();
-  const stack = text(form, projectFields.stack);
+  const year = formText(form, projectFields.year).trim();
+  const stack = formText(form, projectFields.stack);
   return {
-    title: text(form, projectFields.title),
-    slug: text(form, projectFields.slug),
-    summary: text(form, projectFields.summary),
-    cover: coverUrl ? { url: coverUrl, kind: text(form, projectFields.coverKind) as MediaKind } : null,
-    role: text(form, projectFields.role),
+    title: formText(form, projectFields.title),
+    slug: formText(form, projectFields.slug),
+    summary: formText(form, projectFields.summary),
+    cover: coverUrl ? { url: coverUrl, kind: formText(form, projectFields.coverKind) as MediaKind } : null,
+    role: formText(form, projectFields.role),
     year: year ? Number(year) : null,
     stack: stack ? stack.split(",") : [],
     liveUrl: optional(form, projectFields.liveUrl),
     sourceUrl: optional(form, projectFields.sourceUrl),
-    body: text(form, projectFields.body),
+    body: formText(form, projectFields.body),
   };
 }

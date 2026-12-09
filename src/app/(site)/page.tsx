@@ -1,16 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { visitorFeaturedProjects, visitorTimeline } from "@/content/visitor-content";
+import { visitorFeaturedProjects, visitorServices, visitorSkillGroups, visitorTimeline } from "@/content/visitor-content";
 import { RestoreListScroll } from "@/site/list-return";
 import { ProjectCard } from "@/site/project-card";
 import { homePath } from "@/site/paths";
 import { homeSections } from "@/site/sections";
+import { ServiceCards } from "@/site/service-cards";
+import { SkillGroups } from "@/site/skill-groups";
 import { TimelineTrack } from "@/site/timeline-track";
 
 /** What each home page section shows; sections not here are placeholders for later work. */
 const sectionContent: Partial<Record<string, ReactNode>> = {
   projects: <FeaturedProjects />,
+  services: <Services />,
   experience: <Timeline />,
+  skills: <Skills />,
 };
 
 /** The home page: an anchored section for each part of the Portfolio. */
@@ -63,4 +67,18 @@ async function Timeline() {
   const entries = await visitorTimeline();
   if (entries.length === 0) return null;
   return <TimelineTrack entries={entries} />;
+}
+
+/** What the Owner offers, in their order. Shows nothing until there is a Service. */
+async function Services() {
+  const services = await visitorServices();
+  if (services.length === 0) return null;
+  return <ServiceCards services={services} />;
+}
+
+/** The Owner's Skills, group by group, in their order. Shows nothing until there is a Skill. */
+async function Skills() {
+  const groups = await visitorSkillGroups();
+  if (groups.length === 0) return null;
+  return <SkillGroups groups={groups} />;
 }

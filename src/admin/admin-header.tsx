@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { signOut } from "./actions";
-import { projectsPath, timelinePath } from "./paths";
+import { projectsPath, servicesPath, skillsPath, timelinePath } from "./paths";
 
 const headerButton =
   "inline-flex h-10 items-center rounded-full border border-hairline px-4 text-sm text-muted transition-colors hover:text-foreground";
@@ -9,6 +9,8 @@ const sections = [
   { id: "profile", label: "Profile", href: "/admin" },
   { id: "projects", label: "Projects", href: projectsPath },
   { id: "timeline", label: "Timeline", href: timelinePath },
+  { id: "skills", label: "Skills", href: skillsPath },
+  { id: "services", label: "Services", href: servicesPath },
 ] as const;
 
 /** Admin's header on every page: where the Owner is, the admin sections, the site, and sign-out. */
@@ -29,7 +31,7 @@ export function AdminHeader({
     <header>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <nav aria-label="Admin">
-          <ul className="glass flex gap-1 rounded-full p-1">
+          <ul className="glass flex flex-wrap gap-1 rounded-full p-1">
             {sections.map((item) => (
               <li key={item.id}>
                 <Link

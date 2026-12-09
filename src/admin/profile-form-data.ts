@@ -1,4 +1,5 @@
 import type { ProfileUpdate } from "@/content/content";
+import { formText } from "./form-text";
 
 /**
  * The form's field names. Social links are repeated label and URL pairs,
@@ -16,11 +17,6 @@ export const profileFields = {
   accentColour: "accentColour",
 } as const;
 
-const text = (form: FormData, name: string) => {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
-};
-
 const texts = (form: FormData, name: string) =>
   form.getAll(name).map((value) => (typeof value === "string" ? value : ""));
 
@@ -36,13 +32,13 @@ export function profileUpdateFromForm(form: FormData): ProfileUpdate {
     .filter((link) => link.label.trim() || link.url.trim());
 
   return {
-    name: text(form, profileFields.name),
-    role: text(form, profileFields.role),
-    bio: text(form, profileFields.bio),
-    heroText: text(form, profileFields.heroText),
-    email: text(form, profileFields.email),
-    whatsappNumber: text(form, profileFields.whatsappNumber).trim() || null,
+    name: formText(form, profileFields.name),
+    role: formText(form, profileFields.role),
+    bio: formText(form, profileFields.bio),
+    heroText: formText(form, profileFields.heroText),
+    email: formText(form, profileFields.email),
+    whatsappNumber: formText(form, profileFields.whatsappNumber).trim() || null,
     socialLinks,
-    accentColour: text(form, profileFields.accentColour),
+    accentColour: formText(form, profileFields.accentColour),
   };
 }

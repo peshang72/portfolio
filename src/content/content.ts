@@ -8,6 +8,11 @@ import { checkProfileUpdate, type ProfileErrors } from "./profile-validation";
 import type { ProjectErrors } from "./project-validation";
 import { ProjectNotFoundError, projectOperations } from "./projects";
 import type { Session } from "./session";
+import type { ServiceIconName } from "./service-icons";
+import type { ServiceErrors } from "./service-validation";
+import { ServiceNotFoundError, serviceOperations } from "./services";
+import { SkillNotFoundError, skillOperations } from "./skills";
+import type { SkillErrors } from "./skill-validation";
 import { TimelineEntryNotFoundError, timelineOperations } from "./timeline";
 import type { TimelineEntryErrors } from "./timeline-validation";
 
@@ -43,7 +48,7 @@ export type ContentOptions = {
   refresh: (tag: ContentTag) => void;
 };
 
-export type Content = ProjectOperations & TimelineOperations & {
+export type Content = ProjectOperations & TimelineOperations & SkillOperations & ServiceOperations & {
   /** The Owner's Profile, or null before one has been seeded. */
   getProfile(): Promise<Profile | null>;
   /**
@@ -212,7 +217,7 @@ export type TimelineEntryInput = Omit<TimelineEntry, "id">;
 export type TimelineEntrySaveResult = { ok: true; id: number } | { ok: false; errors: TimelineEntryErrors };
 
 /** Updating a Timeline Entry either saves it, or explains each invalid field and saves nothing. */
-export type TimelineEntryUpdateResult = { ok: true } | { ok: false; errors: TimelineEntryErrors };
+export type TimelineEntryUpdateResult = OwnerUpdateResult<TimelineEntryErrors>;
 
 export type TimelineOperations = {
   /** Every Timeline Entry, in the Owner's order. */
@@ -251,6 +256,114 @@ export type TimelineOperations = {
 
 export { TimelineEntryNotFoundError };
 
+/** A Skill, as every read returns it. */
+export type Skill = { id: number; name: string; group: string };
+
+/** Every field of a Skill the Owner fills in. */
+export type SkillInput = Omit<Skill, "id">;
+
+/** One group of Skills, such as "Frontend", with its Skills in the Owner's order. */
+export type SkillGroup = { group: string; skills: Skill[] };
+
+/** Creating a Skill either saves it, or explains each invalid field and saves nothing. */
+export type SkillSaveResult = { ok: true; id: number } | { ok: false; errors: SkillErrors };
+
+/** Reading and writing Skills: Visitors read them, and only the Owner writes. */
+export type SkillOperations = {
+  /**
+   * Every Skill, grouped. Groups come in the order of their first Skill in
+   * the Owner's order, and each group's Skills in the Owner's order.
+   */
+  listSkillGroups(): Promise<SkillGroup[]>;
+  /**
+   * Create a Skill, last in its group: only the Owner may. A group differing
+   * only in case from an existing one is that group, spelled as it already is.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  createSkill(input: SkillInput): Promise<SkillSaveResult>;
+  /**
+   * One Skill, or null when there is no such Skill: only the Owner reads
+   * Skills one at a time, to edit them.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  getSkill(id: number): Promise<Skill | null>;
+  /**
+   * Save every field of a Skill, keeping its place: only the Owner may. A
+   * Skill moved to another group keeps its place in the Owner's order, and
+   * joins a group differing only in case as it is already spelled.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws SkillNotFoundError when there is no such Skill.
+   */
+  updateSkill(id: number, input: SkillInput): Promise<OwnerUpdateResult<SkillErrors>>;
+  /**
+   * Delete a Skill for good: only the Owner may, and admin asks them to
+   * confirm first. A group goes with its last Skill.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws SkillNotFoundError when there is no such Skill.
+   */
+  deleteSkill(id: number): Promise<void>;
+  /**
+   * Put every Skill in this order, in one step: only the Owner may. Groups
+   * follow, each where its first Skill is. The list must name every Skill
+   * exactly once; anything else, such as a list from before another Skill
+   * was created, is refused and nothing changes.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  reorderSkills(ids: number[]): Promise<OwnerChoiceResult>;
+};
+
+export { SkillNotFoundError };
+
+/** A Service, as every read returns it: with one of the site's icons, or none. */
+export type Service = { id: number; title: string; description: string; icon: ServiceIconName | null };
+
+/** Every field of a Service the Owner fills in. The icon is a name as sent, checked when saved. */
+export type ServiceInput = Omit<Service, "id" | "icon"> & { icon: string | null };
+
+/** Creating a Service either saves it, or explains each invalid field and saves nothing. */
+export type ServiceSaveResult = { ok: true; id: number } | { ok: false; errors: ServiceErrors };
+
+/** Reading and writing Services: Visitors read them, and only the Owner writes. */
+export type ServiceOperations = {
+  /** Every Service, in the Owner's order. */
+  listServices(): Promise<Service[]>;
+  /**
+   * Create a Service, after every other one: only the Owner may.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  createService(input: ServiceInput): Promise<ServiceSaveResult>;
+  /**
+   * One Service, or null when there is no such Service: only the Owner reads
+   * Services one at a time, to edit them.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  getService(id: number): Promise<Service | null>;
+  /**
+   * Save every field of a Service, keeping its place: only the Owner may.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws ServiceNotFoundError when there is no such Service.
+   */
+  updateService(id: number, input: ServiceInput): Promise<OwnerUpdateResult<ServiceErrors>>;
+  /**
+   * Delete a Service for good: only the Owner may, and admin asks them to confirm first.
+   * @throws NotOwnerError when the session is not the Owner's.
+   * @throws ServiceNotFoundError when there is no such Service.
+   */
+  deleteService(id: number): Promise<void>;
+  /**
+   * Put every Service in this order, in one step: only the Owner may. The
+   * list must name every Service exactly once; anything else, such as a list
+   * from before another Service was created, is refused and nothing changes.
+   * @throws NotOwnerError when the session is not the Owner's.
+   */
+  reorderServices(ids: number[]): Promise<OwnerChoiceResult>;
+};
+
+export { ServiceNotFoundError };
+
+/** Updating something either saves it, or explains each invalid field and saves nothing. */
+export type OwnerUpdateResult<Errors> = { ok: true } | { ok: false; errors: Errors };
+
 /** The files on the Profile: the Owner's photo and CV. */
 export type ProfileFile = "photo" | "cv";
 
@@ -264,6 +377,8 @@ export function createContent({ db, session, ownerGithubAccountId, refresh }: Co
   return {
     ...projectOperations({ db, assertOwner, refresh }),
     ...timelineOperations({ db, assertOwner, refresh }),
+    ...skillOperations({ db, assertOwner, refresh }),
+    ...serviceOperations({ db, assertOwner, refresh }),
 
     async updateProfile(update) {
       assertOwner();

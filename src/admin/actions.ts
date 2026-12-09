@@ -6,13 +6,17 @@ import { appAuth } from "@/auth/auth";
 import { requireOwner, signInPath } from "@/auth/owner-session";
 import { ownerContent } from "./owner-content";
 import { profileUpdateFromForm } from "./profile-form-data";
-import { projectPath, projectsPath, timelinePath } from "./paths";
+import { projectPath, projectsPath, servicesPath, skillsPath, timelinePath } from "./paths";
 import { projectInputFromForm } from "./project-form-data";
+import { serviceInputFromForm } from "./service-form-data";
+import { skillInputFromForm } from "./skill-form-data";
 import { timelineEntryInputFromForm } from "./timeline-form-data";
 import { del } from "@vercel/blob";
 import {
   NotOwnerError,
   ProjectNotFoundError,
+  ServiceNotFoundError,
+  SkillNotFoundError,
   TimelineEntryNotFoundError,
   type Content,
   type OwnerChoiceResult,
@@ -20,13 +24,15 @@ import {
 } from "@/content/content";
 import type { ProfileErrors } from "@/content/profile-validation";
 import type { ProjectErrors } from "@/content/project-validation";
+import type { ServiceErrors } from "@/content/service-validation";
+import type { SkillErrors } from "@/content/skill-validation";
 import type { TimelineEntryErrors } from "@/content/timeline-validation";
 import { isStoredFileUrl, isStoredUploadUrl, isUploadUse } from "@/media/upload-rules";
 
 /**
- * Runs a write as the Owner. Anyone else is sent to sign-in; a Project or
- * Timeline Entry that no longer exists (deleted in another tab) sends the
- * Owner back to its list.
+ * Runs a write as the Owner. Anyone else is sent to sign-in; a Project,
+ * Timeline Entry, Skill or Service that no longer exists (deleted in another
+ * tab) sends the Owner back to its list.
  */
 async function asOwner<T>(write: (content: Content) => Promise<T>): Promise<T> {
   const session = await requireOwner();
@@ -36,6 +42,8 @@ async function asOwner<T>(write: (content: Content) => Promise<T>): Promise<T> {
     if (error instanceof NotOwnerError) redirect(signInPath);
     if (error instanceof ProjectNotFoundError) redirect(projectsPath);
     if (error instanceof TimelineEntryNotFoundError) redirect(timelinePath);
+    if (error instanceof SkillNotFoundError) redirect(skillsPath);
+    if (error instanceof ServiceNotFoundError) redirect(servicesPath);
     throw error;
   }
 }
@@ -140,17 +148,11 @@ export async function setProjectFeatured(projectId: number, feature: boolean): P
 
 /** Saves the order the Owner dragged the Projects into: every Project's id, first to last. */
 export async function reorderProjects(projectIds: number[]): Promise<OwnerChoiceResult> {
-  // Anything can arrive from the browser: only a list of ids reaches the content module.
-  if (!Array.isArray(projectIds) || !projectIds.every(Number.isSafeInteger)) {
-    return { ok: false, error: "That order could not be read. Reload and try again." };
-  }
-  return asOwner((content) => content.reorderProjects(projectIds));
+  return reorder(projectIds, (content, ids) => content.reorderProjects(ids));
 }
 
-export type SaveTimelineEntryState =
-  | { status: "idle" }
-  | { status: "saved"; savedAt: number }
-  | { status: "invalid"; errors: TimelineEntryErrors };
+/** What became of the last save of the Timeline Entry form. */
+export type SaveTimelineEntryState = SaveFormState<TimelineEntryErrors>;
 
 /**
  * Saves the Timeline Entry form: creates one when entryId is null, and then
@@ -179,9 +181,82 @@ export async function deleteTimelineEntry(entryId: number) {
 
 /** Saves the order the Owner dragged the Timeline into: every entry's id, first to last. */
 export async function reorderTimelineEntries(entryIds: number[]): Promise<OwnerChoiceResult> {
-  // Anything can arrive from the browser: only a list of ids reaches the content module.
-  if (!Array.isArray(entryIds) || !entryIds.every(Number.isSafeInteger)) {
+  return reorder(entryIds, (content, ids) => content.reorderTimelineEntries(ids));
+}
+
+/**
+ * Saves an order from the browser. Anything can arrive from there: only a
+ * list of ids reaches the content module.
+ */
+async function reorder(
+  ids: unknown,
+  save: (content: Content, ids: number[]) => Promise<OwnerChoiceResult>,
+): Promise<OwnerChoiceResult> {
+  if (!Array.isArray(ids) || !ids.every(Number.isSafeInteger)) {
     return { ok: false, error: "That order could not be read. Reload and try again." };
   }
-  return asOwner((content) => content.reorderTimelineEntries(entryIds));
+  return asOwner((content) => save(content, ids));
+}
+
+/** A form that saves, or explains each invalid field. */
+export type SaveFormState<Errors> = { status: "idle" } | { status: "saved"; savedAt: number } | { status: "invalid"; errors: Errors };
+
+/** What became of the last save of the Skill form. */
+export type SaveSkillState = SaveFormState<SkillErrors>;
+
+/**
+ * Saves the Skill form: creates one when skillId is null, and then goes back
+ * to the Skills, or updates it. The content module refreshes the home page on success.
+ */
+export async function saveSkill(skillId: number | null, _previous: SaveSkillState, form: FormData): Promise<SaveSkillState> {
+  const input = skillInputFromForm(form);
+  const result = await asOwner((content) =>
+    skillId === null ? content.createSkill(input) : content.updateSkill(skillId, input),
+  );
+  if (!result.ok) return { status: "invalid", errors: result.errors };
+  if (skillId === null) redirect(skillsPath);
+  return { status: "saved", savedAt: Date.now() };
+}
+
+/** Deletes a Skill, once the Owner has confirmed, and goes back to the Skills. */
+export async function deleteSkill(skillId: number) {
+  await asOwner((content) => content.deleteSkill(skillId));
+  redirect(skillsPath);
+}
+
+/** Saves the order the Owner put the Skills in: every Skill's id, first to last, group by group. */
+export async function reorderSkills(skillIds: number[]): Promise<OwnerChoiceResult> {
+  return reorder(skillIds, (content, ids) => content.reorderSkills(ids));
+}
+
+/** What became of the last save of the Service form. */
+export type SaveServiceState = SaveFormState<ServiceErrors>;
+
+/**
+ * Saves the Service form: creates one when serviceId is null, and then goes
+ * back to the Services, or updates it. The content module refreshes the home page on success.
+ */
+export async function saveService(
+  serviceId: number | null,
+  _previous: SaveServiceState,
+  form: FormData,
+): Promise<SaveServiceState> {
+  const input = serviceInputFromForm(form);
+  const result = await asOwner((content) =>
+    serviceId === null ? content.createService(input) : content.updateService(serviceId, input),
+  );
+  if (!result.ok) return { status: "invalid", errors: result.errors };
+  if (serviceId === null) redirect(servicesPath);
+  return { status: "saved", savedAt: Date.now() };
+}
+
+/** Deletes a Service, once the Owner has confirmed, and goes back to the Services. */
+export async function deleteService(serviceId: number) {
+  await asOwner((content) => content.deleteService(serviceId));
+  redirect(servicesPath);
+}
+
+/** Saves the order the Owner dragged the Services into: every Service's id, first to last. */
+export async function reorderServices(serviceIds: number[]): Promise<OwnerChoiceResult> {
+  return reorder(serviceIds, (content, ids) => content.reorderServices(ids));
 }
