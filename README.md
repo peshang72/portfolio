@@ -36,6 +36,14 @@ Visitors' Inquiries from the home page's contact form are emailed to the Profile
 
 Until both are set, the Contact section shows the Profile's email in place of the form, which appears with the next deploy after they are. Locally, every Visitor shares one rate limit: only Vercel tells the site each Visitor's IP address.
 
+## Search, link previews and analytics
+
+Every public page has its own title, description and canonical URL, and a preview image that apps show beside a shared link. A Case Study's image is drawn from its Project's title and cover; a video cover gives way to an accent-tinted panel. `/sitemap.xml` lists the public pages and every Published Case Study, and `/robots.txt` keeps crawlers out of `/admin`.
+
+These absolute URLs are built on the site's origin. On Vercel it is the production domain, so there is nothing to set; with a custom domain, set `SITE_URL` (like `https://example.com`) in Vercel and redeploy. A `SITE_URL` that is not a bare origin fails the build.
+
+Page views go to Vercel Web Analytics, which sets no cookies, so the site needs no consent banner. Turn it on once in the Vercel project (Analytics → Enable); nothing is recorded until then, or locally.
+
 ## Deploying
 
 Vercel runs `pnpm vercel-build`, which applies pending migrations before `next build`, because the build prerenders pages from the database. A failed migration fails the deploy. The old version keeps serving until the new build goes live, so it briefly runs against the new schema. Adding columns is safe; to drop or rename one, first deploy code that no longer uses it, then the migration.

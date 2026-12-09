@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Profile } from "@/content/content";
@@ -16,6 +17,7 @@ import { homePath } from "@/site/paths";
 import { Photo } from "@/site/profile-card";
 import { RevealSection } from "@/site/reveal-section";
 import { heroSectionId, homeSections, sectionHeadingId } from "@/site/sections";
+import { homeMetadata } from "@/site/seo";
 import { ServiceCards } from "@/site/service-cards";
 import { SkillGroups } from "@/site/skill-groups";
 import { TimelineTrack } from "@/site/timeline-track";
@@ -29,6 +31,12 @@ const sectionContent = (profile: Profile): Partial<Record<string, ReactNode>> =>
   skills: <Skills />,
   contact: <Contact profile={profile} />,
 });
+
+/** The home page's title and description, from the Profile. */
+export async function generateMetadata(): Promise<Metadata> {
+  const profile = await visitorProfile();
+  return profile ? homeMetadata(profile) : {};
+}
 
 /**
  * The home page: the hero, then a numbered section for each part of the

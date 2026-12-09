@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { CSSProperties } from "react";
 import { Suspense } from "react";
 import { visitorProfile } from "@/content/visitor-content";
@@ -12,9 +13,13 @@ import { SiteBackground } from "@/site/site-background";
  */
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
-    <Suspense>
-      <SiteShell>{children}</SiteShell>
-    </Suspense>
+    <>
+      <Suspense>
+        <SiteShell>{children}</SiteShell>
+      </Suspense>
+      {/* Page views on the public site only, never /admin. Vercel Analytics sets no cookies, so no consent banner is needed. */}
+      <Analytics />
+    </>
   );
 }
 

@@ -4,23 +4,23 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { projectPath } from "@/admin/paths";
 import { coverOf } from "@/content/project-cover";
-import { visitorNextProject, visitorProject } from "@/content/visitor-content";
+import { visitorNextProject, visitorProfile, visitorProject } from "@/content/visitor-content";
 import { CaseStudyBody } from "@/site/case-study-body";
 import { CoverMedia } from "@/site/cover-media";
 import { ownerDraftPreview } from "@/site/draft-preview";
 import { BackToList, NextProjectLink } from "@/site/list-return";
 import { MorphingCover } from "@/site/morphing-cover";
+import { caseStudyMetadata, missingCaseStudyMetadata } from "@/site/seo";
 import { StackList } from "@/site/stack-list";
 
+/** The Case Study's title and description, from its Project and the Profile. */
 export async function generateMetadata({ params }: PageProps<"/projects/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   // As for the page: only a slug Visitors cannot see checks who is asking.
   const project = (await visitorProject(slug)) ?? (await ownerDraftPreview(slug))?.project;
-  if (!project) return { title: "Not found" };
-  return {
-    title: project.status === "draft" ? `${project.title} (Draft preview)` : project.title,
-    description: project.summary || undefined,
-  };
+  const profile = await visitorProfile();
+  if (!profile) return {};
+  return project ? caseStudyMetadata(project, profile) : missingCaseStudyMetadata(profile);
 }
 
 /**

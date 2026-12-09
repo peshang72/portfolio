@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { visitorProjects, visitorTechnologies } from "@/content/visitor-content";
+import { visitorProfile, visitorProjects, visitorTechnologies } from "@/content/visitor-content";
 import { RestoreListScroll } from "@/site/list-return";
 import { projectsFilteredPath, technologyFrom } from "@/site/paths";
 import { ProjectCard } from "@/site/project-card";
 import { ProjectGrid } from "@/site/project-grid";
+import { projectsMetadata } from "@/site/seo";
 import { TechnologyFilter } from "@/site/technology-filter";
 
-export const metadata: Metadata = {
-  title: "Projects",
-  description: "Work I have designed and built, each with its Case Study.",
-};
+/** /projects' title and description, from the Profile. The same for every filtered view, whose canonical URL is /projects. */
+export async function generateMetadata(): Promise<Metadata> {
+  const profile = await visitorProfile();
+  return profile ? projectsMetadata(profile) : {};
+}
 
 /**
  * Every Published Project as a card, in the Owner's order, with chips to
