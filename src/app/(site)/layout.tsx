@@ -26,10 +26,17 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
   if (!profile) throw new Error("There is no Profile yet: run `pnpm db:seed`.");
   return (
     <div style={{ "--accent": safeAccentColour(profile.accentColour) } as CSSProperties}>
+      {/* Past the Profile card and the nav, for keyboard Visitors. */}
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-full bg-accent px-4 py-2 text-sm font-medium text-background focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
       <ProfileCard profile={profile} />
       <MobileHeader profile={profile} />
       <PillNav />
-      <main className="px-5 pb-32 sm:px-8 lg:pl-[396px] lg:pr-10 lg:pt-28">
+      <main id="main" tabIndex={-1} className="scroll-mt-24 px-5 pb-32 sm:px-8 lg:scroll-mt-0 lg:pl-[396px] lg:pr-10 lg:pt-28">
         <div className="mx-auto max-w-3xl">{children}</div>
       </main>
     </div>

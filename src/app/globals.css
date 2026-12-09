@@ -44,6 +44,40 @@ body {
   outline-offset: 3px;
 }
 
+/* Sections and main take focus only to move the Tab order there (scrollToSection, the skip link): no ring around them. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/*
+ * The hero reveals in steps on load (hero.tsx): each step rises out of a
+ * blur, `--step-delay` after the page appears. CSS alone, so the text shows
+ * even before scripts load. Reduced motion: each step only fades in, at once.
+ */
+@keyframes hero-step-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+    filter: blur(8px);
+  }
+}
+
+@keyframes hero-step-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.hero-step {
+  animation: hero-step-rise 800ms cubic-bezier(0.22, 1, 0.36, 1) var(--step-delay, 0ms) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-step {
+    animation: hero-step-fade 400ms ease-out both;
+  }
+}
+
 /*
  * View transitions (React's <ViewTransition>, on Link navigations). A
  * Project's cover grows from its card into the Case Study hero and back

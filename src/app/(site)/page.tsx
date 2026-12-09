@@ -1,48 +1,83 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { visitorFeaturedProjects, visitorServices, visitorSkillGroups, visitorTimeline } from "@/content/visitor-content";
+import type { Profile } from "@/content/content";
+import {
+  visitorFeaturedProjects,
+  visitorProfile,
+  visitorServices,
+  visitorSkillGroups,
+  visitorTimeline,
+} from "@/content/visitor-content";
+import { Hero } from "@/site/hero";
 import { RestoreListScroll } from "@/site/list-return";
 import { ProjectCard } from "@/site/project-card";
 import { homePath } from "@/site/paths";
-import { homeSections } from "@/site/sections";
+import { Photo } from "@/site/profile-card";
+import { RevealSection } from "@/site/reveal-section";
+import { heroSectionId, homeSections, sectionHeadingId } from "@/site/sections";
 import { ServiceCards } from "@/site/service-cards";
 import { SkillGroups } from "@/site/skill-groups";
 import { TimelineTrack } from "@/site/timeline-track";
 
 /** What each home page section shows; sections not here are placeholders for later work. */
-const sectionContent: Partial<Record<string, ReactNode>> = {
+const sectionContent = (profile: Profile): Partial<Record<string, ReactNode>> => ({
+  about: <About profile={profile} />,
   projects: <FeaturedProjects />,
   services: <Services />,
   experience: <Timeline />,
   skills: <Skills />,
-};
+});
 
-/** The home page: an anchored section for each part of the Portfolio. */
-export default function Home() {
+/**
+ * The home page: the hero, then a numbered section for each part of the
+ * Portfolio, each revealing as it scrolls into view.
+ */
+export default async function Home() {
+  const profile = await visitorProfile();
+  // The layout has already refused to render without a Profile.
+  if (!profile) return null;
+  const content = sectionContent(profile);
   return (
     <div className="space-y-6 pt-6 lg:pt-0">
       <RestoreListScroll href={homePath} />
-      {homeSections.map((section, index) => (
-        <section
+      <Hero profile={profile} />
+      {homeSections.filter((section) => section.id !== heroSectionId).map((section, index) => (
+        <RevealSection
           key={section.id}
           id={section.id}
-          aria-labelledby={`${section.id}-heading`}
-          className="glass min-h-[60vh] scroll-mt-24 rounded-[2rem] p-8 lg:scroll-mt-6"
+          className="glass min-h-[60vh] scroll-mt-24 rounded-[2rem] p-8"
         >
           <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">
             {String(index + 1).padStart(2, "0")}
           </p>
-          <h2 id={`${section.id}-heading`} className="mt-3 text-2xl font-semibold tracking-tight">
+          <h2 id={sectionHeadingId(section.id)} className="mt-3 text-2xl font-semibold tracking-tight">
             {section.heading ?? section.label}
           </h2>
-          {sectionContent[section.id]}
+          {content[section.id]}
           {section.more && (
             <Link href={section.more.href} className="mt-4 inline-flex items-center gap-1.5 text-sm text-accent hover:underline">
               {section.more.label} <span aria-hidden>→</span>
             </Link>
           )}
-        </section>
+        </RevealSection>
       ))}
+    </div>
+  );
+}
+
+/** The Owner's photo beside their bio, one paragraph for each blank-line-separated block. */
+function About({ profile }: { profile: Profile }) {
+  const paragraphs = profile.bio.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  return (
+    <div className="mt-6 flex flex-col gap-8 sm:flex-row sm:items-start">
+      <Photo profile={profile} size="about" alt={profile.name} />
+      <div className="max-w-[60ch] space-y-4 text-base leading-relaxed text-foreground/85">
+        {paragraphs.map((paragraph, index) => (
+          <p key={index} className="whitespace-pre-line">
+            {paragraph}
+          </p>
+        ))}
+      </div>
     </div>
   );
 }

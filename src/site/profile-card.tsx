@@ -2,18 +2,29 @@ import Image from "next/image";
 import type { Profile } from "@/content/content";
 import { downloadUrl, isStoredFileUrl } from "@/media/upload-rules";
 
-const photoSizes = { large: 112, small: 44 } as const;
+/** The photo's width and height in pixels, at each size it is shown. */
+const photoSizes = { about: 160, large: 112, small: 44 } as const;
 
-/** The Owner's photo, or their initials until a photo is uploaded. */
-function Photo({ profile, size }: { profile: Profile; size: "large" | "small" }) {
-  const box = size === "large" ? "size-28 text-3xl rounded-3xl" : "size-11 text-sm rounded-xl";
+/** The box the photo, or the initials in its place, fills at each size. */
+const photoBoxes: Record<keyof typeof photoSizes, string> = {
+  about: "size-40 text-5xl rounded-[2rem]",
+  large: "size-28 text-3xl rounded-3xl",
+  small: "size-11 text-sm rounded-xl",
+};
+
+/**
+ * The Owner's photo, or their initials until a photo is uploaded. Without
+ * `alt` it adds nothing for a screen reader: for where the name sits right
+ * beside it.
+ */
+export function Photo({ profile, size, alt = "" }: { profile: Profile; size: keyof typeof photoSizes; alt?: string }) {
+  const box = photoBoxes[size];
   // Only uploaded photos: next/image refuses hosts next.config.ts does not allow.
   if (profile.photoUrl && isStoredFileUrl(profile.photoUrl)) {
     return (
-      // The name sits right beside the photo, so the photo itself adds nothing for a screen reader.
       <Image
         src={profile.photoUrl}
-        alt=""
+        alt={alt}
         width={photoSizes[size]}
         height={photoSizes[size]}
         className={`${box} shrink-0 border border-hairline object-cover`}
