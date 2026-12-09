@@ -1,13 +1,29 @@
 import { cacheTag } from "next/cache";
 import { appDb } from "@/db/app-db";
-import { contentTags, createContent } from "./content";
+import { resendMailSender } from "@/mail/resend-mail-sender";
+import { contentTags, createContent, type InquiryInput } from "./content";
 
-// What Visitors see. Every read is cached, so public pages render statically,
-// and the Owner's writes refresh them by tag (ADR 0001).
+// What Visitors see, and the one thing they send: an Inquiry. Every read is
+// cached, so public pages render statically, and the Owner's writes refresh
+// them by tag (ADR 0001).
 
-/** Visitors never write, so there is no Owner to recognise and nothing to refresh. */
+/** Visitors never change content, so there is no Owner to recognise and nothing to refresh. */
 const visitorContent = () =>
-  createContent({ db: appDb(), session: null, ownerGithubAccountId: "", refresh: () => {} });
+  createContent({
+    db: appDb(),
+    session: null,
+    ownerGithubAccountId: "",
+    refresh: () => {},
+    mailSender: resendMailSender(),
+  });
+
+/**
+ * Emails a Visitor's Inquiry to the Owner, through Resend. Never cached.
+ * @param from Who is sending, as far as the site can tell (their IP address), for the rate limit.
+ */
+export function submitVisitorInquiry(input: InquiryInput, from: string) {
+  return visitorContent().submitInquiry(input, from);
+}
 
 /** The Owner's Profile. */
 export async function visitorProfile() {

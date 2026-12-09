@@ -8,6 +8,7 @@ import {
   visitorSkillGroups,
   visitorTimeline,
 } from "@/content/visitor-content";
+import { Contact } from "@/site/contact";
 import { Hero } from "@/site/hero";
 import { RestoreListScroll } from "@/site/list-return";
 import { ProjectCard } from "@/site/project-card";
@@ -19,13 +20,14 @@ import { ServiceCards } from "@/site/service-cards";
 import { SkillGroups } from "@/site/skill-groups";
 import { TimelineTrack } from "@/site/timeline-track";
 
-/** What each home page section shows; sections not here are placeholders for later work. */
+/** What each home page section shows. */
 const sectionContent = (profile: Profile): Partial<Record<string, ReactNode>> => ({
   about: <About profile={profile} />,
   projects: <FeaturedProjects />,
   services: <Services />,
   experience: <Timeline />,
   skills: <Skills />,
+  contact: <Contact profile={profile} />,
 });
 
 /**

@@ -1,4 +1,5 @@
 import type { ProfileUpdate } from "./content";
+import { isEmailAddress } from "./email-address";
 
 /** A six-digit hex colour such as #8B7CFF: the only accent form accepted. */
 export function isHexColour(value: string): boolean {
@@ -9,7 +10,6 @@ export type ProfileErrors = Partial<Record<keyof ProfileUpdate, string>>;
 
 export type CheckedProfile = { ok: true; profile: ProfileUpdate } | { ok: false; errors: ProfileErrors };
 
-const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // An international number: an optional +, then digits, spaces, dashes or brackets.
 const phoneNumber = /^\+?[\d\s()-]{6,20}$/;
 
@@ -38,7 +38,7 @@ export function checkProfileUpdate(update: ProfileUpdate): CheckedProfile {
   const errors: ProfileErrors = {};
   if (!profile.name) errors.name = "Enter your name.";
   if (!profile.role) errors.role = "Enter your role.";
-  if (!email.test(profile.email)) errors.email = "Enter an email address, like you@example.com.";
+  if (!isEmailAddress(profile.email)) errors.email = "Enter an email address, like you@example.com.";
   if (profile.whatsappNumber && !phoneNumber.test(profile.whatsappNumber)) {
     errors.whatsappNumber = "Enter a phone number with its country code, like +964 750 000 0000.";
   }

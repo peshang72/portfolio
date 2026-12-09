@@ -117,6 +117,21 @@ export const service = pgTable("service", {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * When each Inquiry was sent, and by whom, for the rate limit: never what it
+ * said, as Inquiries are not stored. The sender is a hash of their IP
+ * address, and rows past the rate limit's window are deleted as new ones come.
+ */
+export const inquiryAttempt = pgTable(
+  "inquiry_attempt",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    senderHash: text().notNull(),
+    sentAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("inquiry_attempt_sender_sent_at_idx").on(table.senderHash, table.sentAt)],
+);
+
 // Sign-in tables, in the shape better-auth expects (src/auth/auth.ts). Only
 // the Owner can ever have a row in authUser: every other GitHub account is
 // refused before one is created.

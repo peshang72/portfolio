@@ -4,6 +4,9 @@
 import type { Db } from "@/db/client";
 import { profile, type MediaKind, type project, type TimelineKind } from "@/db/schema";
 import { contentTags, type ContentTag } from "./content-tags";
+import { inquiryOperations } from "./inquiries";
+import type { InquiryErrors } from "./inquiry-validation";
+import { noMailSender, type MailSender } from "./mail";
 import { checkProfileUpdate, type ProfileErrors } from "./profile-validation";
 import type { ProjectErrors } from "./project-validation";
 import { ProjectNotFoundError, projectOperations } from "./projects";
@@ -46,9 +49,18 @@ export type ContentOptions = {
   ownerGithubAccountId: string;
   /** Refreshes the public pages cached under a tag, after a successful write. */
   refresh: (tag: ContentTag) => void;
+  /**
+   * Sends the Owner each Inquiry a Visitor submits. Only content that takes
+   * Inquiries needs one: without it, sending an Inquiry fails.
+   */
+  mailSender?: MailSender;
 };
 
-export type Content = ProjectOperations & TimelineOperations & SkillOperations & ServiceOperations & {
+export type Content = ProjectOperations &
+  TimelineOperations &
+  SkillOperations &
+  ServiceOperations &
+  InquiryOperations & {
   /** The Owner's Profile, or null before one has been seeded. */
   getProfile(): Promise<Profile | null>;
   /**
@@ -361,6 +373,38 @@ export type ServiceOperations = {
 
 export { ServiceNotFoundError };
 
+/** What a Visitor fills in on the contact form. Every field is as sent; it is checked when submitted. */
+export type InquiryInput = {
+  name: string;
+  email: string;
+  message: string;
+  /** A field hidden from people: only a bot fills it in. */
+  honeypot: string;
+};
+
+/**
+ * What became of an Inquiry: sent; refused, explaining each invalid field;
+ * refused because this Visitor has sent too many lately; or not taken by the
+ * mail service, so worth trying again.
+ */
+export type InquiryResult =
+  | { status: "sent" }
+  | { status: "invalid"; errors: InquiryErrors }
+  | { status: "rate-limited" }
+  | { status: "failed" };
+
+/** How Visitors get in touch. Inquiries are emailed to the Owner, never stored. */
+export type InquiryOperations = {
+  /**
+   * Email an Inquiry to the Owner, replies going to the Visitor. No session is
+   * needed. Checks every field first; drops an Inquiry with the honeypot filled
+   * in, reporting it sent; and refuses more than inquiriesPerHour (inquiries.ts)
+   * from one sender. Only Inquiries actually sent count towards that.
+   * @param from Who is sending, as far as the site can tell (their IP address).
+   */
+  submitInquiry(input: InquiryInput, from: string): Promise<InquiryResult>;
+};
+
 /** Updating something either saves it, or explains each invalid field and saves nothing. */
 export type OwnerUpdateResult<Errors> = { ok: true } | { ok: false; errors: Errors };
 
@@ -369,16 +413,25 @@ export type ProfileFile = "photo" | "cv";
 
 const profileFileColumns = { photo: "photoUrl", cv: "cvUrl" } as const satisfies Record<ProfileFile, keyof Profile>;
 
-export function createContent({ db, session, ownerGithubAccountId, refresh }: ContentOptions): Content {
+export function createContent({
+  db,
+  session,
+  ownerGithubAccountId,
+  refresh,
+  mailSender = noMailSender,
+}: ContentOptions): Content {
   function assertOwner() {
     if (!ownerGithubAccountId || session?.githubAccountId !== ownerGithubAccountId) throw new NotOwnerError();
   }
 
+  const parts = { db, assertOwner, refresh, mailSender };
+
   return {
-    ...projectOperations({ db, assertOwner, refresh }),
-    ...timelineOperations({ db, assertOwner, refresh }),
-    ...skillOperations({ db, assertOwner, refresh }),
-    ...serviceOperations({ db, assertOwner, refresh }),
+    ...projectOperations(parts),
+    ...timelineOperations(parts),
+    ...skillOperations(parts),
+    ...serviceOperations(parts),
+    ...inquiryOperations(parts),
 
     async updateProfile(update) {
       assertOwner();

@@ -27,6 +27,15 @@ In production, use a separate OAuth app whose callback URL is on the production 
 
 The Profile photo and CV are uploaded from `/admin` straight to Vercel Blob. Create a Blob store with **public** access (Vercel → Storage → Blob) and connect it to the project: Vercel then sets `BLOB_READ_WRITE_TOKEN` in production. For local development, copy that token into `.env` too (`vercel env pull` does it). Uploads go to the real store, even from localhost.
 
+## Sending Inquiries
+
+Visitors' Inquiries from the home page's contact form are emailed to the Profile's email through [Resend](https://resend.com), with replies going to the Visitor. Inquiries are not stored: the `inquiry_attempt` table keeps only a hash of each sender's IP address and when they sent, for the rate limit of 5 an hour, and forgets them after the hour.
+
+1. In Resend, verify a domain you own and create an API key with sending access.
+2. Set `RESEND_API_KEY`, and `INQUIRY_FROM_EMAIL` to an address on that domain, like `Portfolio <inquiries@example.com>`, in Vercel and in `.env`.
+
+Without them, the form shows Visitors that their Inquiry did not send. Locally, every Visitor shares one rate limit: only Vercel tells the site each Visitor's IP address.
+
 ## Deploying
 
 Vercel runs `pnpm vercel-build`, which applies pending migrations before `next build`, because the build prerenders pages from the database. A failed migration fails the deploy. The old version keeps serving until the new build goes live, so it briefly runs against the new schema. Adding columns is safe; to drop or rename one, first deploy code that no longer uses it, then the migration.
