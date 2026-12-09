@@ -1,19 +1,34 @@
 import type { Profile } from "@/content/content";
+import { canSendEmail } from "@/mail/resend-mail-sender";
 import { ContactForm } from "./contact-form";
 import { whatsappChatUrl, whatsappGreeting } from "./whatsapp";
 
 /**
  * The home page's Contact section: the Inquiry form, emailed to the Owner,
  * and a WhatsApp chat for Visitors who would rather talk there, when the
- * Profile has a WhatsApp number.
+ * Profile has a WhatsApp number. Until email is set up (README, "Sending
+ * Inquiries"), the form would only ever fail, so the Owner's email address
+ * stands in its place.
  */
 export function Contact({ profile }: { profile: Profile }) {
   return (
     <div>
-      <p className="mt-3 max-w-[52ch] text-base leading-relaxed text-foreground/80">
-        Have a role, a project or a question in mind? Send a message and I’ll reply by email.
-      </p>
-      <ContactForm ownerEmail={profile.email} />
+      {canSendEmail() ? (
+        <>
+          <p className="mt-3 max-w-[52ch] text-base leading-relaxed text-foreground/80">
+            Have a role, a project or a question in mind? Send a message and I’ll reply by email.
+          </p>
+          <ContactForm ownerEmail={profile.email} />
+        </>
+      ) : (
+        <p className="mt-3 max-w-[52ch] text-base leading-relaxed text-foreground/80">
+          Have a role, a project or a question in mind? Email me at{" "}
+          <a href={`mailto:${profile.email}`} className="text-accent hover:underline">
+            {profile.email}
+          </a>
+          .
+        </p>
+      )}
       {profile.whatsappNumber && (
         <div className="mt-8 flex flex-wrap items-center gap-4 border-t border-hairline pt-6">
           <p className="text-sm text-muted">Rather chat?</p>

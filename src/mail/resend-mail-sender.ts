@@ -1,5 +1,10 @@
 import type { MailSender } from "@/content/mail";
 
+/** Whether Resend is set up, so Inquiries can be sent: until it is, the site hides the contact form. */
+export function canSendEmail(): boolean {
+  return Boolean(process.env.RESEND_API_KEY && process.env.INQUIRY_FROM_EMAIL);
+}
+
 /**
  * The site's mail sender in production: Resend's email API
  * (https://resend.com/docs/api-reference/emails/send-email). It reads its

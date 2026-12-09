@@ -34,7 +34,7 @@ Visitors' Inquiries from the home page's contact form are emailed to the Profile
 1. In Resend, verify a domain you own and create an API key with sending access.
 2. Set `RESEND_API_KEY`, and `INQUIRY_FROM_EMAIL` to an address on that domain, like `Portfolio <inquiries@example.com>`, in Vercel and in `.env`.
 
-Without them, the form shows Visitors that their Inquiry did not send. Locally, every Visitor shares one rate limit: only Vercel tells the site each Visitor's IP address.
+Until both are set, the Contact section shows the Profile's email in place of the form, which appears with the next deploy after they are. Locally, every Visitor shares one rate limit: only Vercel tells the site each Visitor's IP address.
 
 ## Deploying
 
