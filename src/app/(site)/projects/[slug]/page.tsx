@@ -8,7 +8,8 @@ import { visitorNextProject, visitorProject } from "@/content/visitor-content";
 import { CaseStudyBody } from "@/site/case-study-body";
 import { CoverMedia } from "@/site/cover-media";
 import { ownerDraftPreview } from "@/site/draft-preview";
-import { caseStudyPath, projectsPagePath } from "@/site/paths";
+import { BackToList, NextProjectLink } from "@/site/list-return";
+import { MorphingCover } from "@/site/morphing-cover";
 import { StackList } from "@/site/stack-list";
 
 export async function generateMetadata({ params }: PageProps<"/projects/[slug]">): Promise<Metadata> {
@@ -67,21 +68,16 @@ async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params
           </Link>
         </p>
       )}
-      <Link href={projectsPagePath} className="inline-flex items-center gap-1.5 px-1 text-sm text-muted hover:text-foreground">
-        <span aria-hidden>←</span> All projects
-      </Link>
+      <BackToList slug={project.slug} />
 
       <header className="mt-6 px-1">
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{project.title}</h1>
         {project.summary && <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">{project.summary}</p>}
       </header>
 
-      <CoverMedia
-        cover={coverOf(project)}
-        sizes="(min-width: 1024px) 48rem, 100vw"
-        priority
-        className="mt-8 rounded-[2rem] border border-hairline"
-      />
+      <MorphingCover slug={project.slug} className="mt-8 overflow-hidden rounded-[2rem] border border-hairline">
+        <CoverMedia cover={coverOf(project)} sizes="(min-width: 1024px) 48rem, 100vw" priority />
+      </MorphingCover>
 
       <section aria-label="Facts" className="glass mt-6 grid gap-6 rounded-[2rem] p-6 sm:grid-cols-[auto_1fr] sm:gap-x-12 sm:p-8">
         {facts.length > 0 && (
@@ -127,8 +123,9 @@ async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params
 
       {next && (
         <nav aria-label="Next project" className="mt-6">
-          <Link
-            href={caseStudyPath(next.slug)}
+          <NextProjectLink
+            slug={project.slug}
+            next={next.slug}
             className="glass group flex items-center justify-between gap-6 rounded-[2rem] p-6 transition-colors hover:border-accent/40 sm:p-8"
           >
             <span className="min-w-0">
@@ -141,7 +138,7 @@ async function CaseStudy({ params }: Pick<PageProps<"/projects/[slug]">, "params
             >
               →
             </span>
-          </Link>
+          </NextProjectLink>
         </nav>
       )}
     </article>

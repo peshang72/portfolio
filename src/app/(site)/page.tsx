@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { visitorFeaturedProjects } from "@/content/visitor-content";
+import { RestoreListScroll } from "@/site/list-return";
 import { ProjectCard } from "@/site/project-card";
+import { homePath } from "@/site/paths";
 import { homeSections } from "@/site/sections";
 
 /** What each home page section shows; sections not here are placeholders for later work. */
@@ -13,6 +15,7 @@ const sectionContent: Partial<Record<string, ReactNode>> = {
 export default function Home() {
   return (
     <div className="space-y-6 pt-6 lg:pt-0">
+      <RestoreListScroll href={homePath} />
       {homeSections.map((section, index) => (
         <section
           key={section.id}
@@ -46,7 +49,7 @@ async function FeaturedProjects() {
     <ul className="mt-6 grid gap-6 sm:grid-cols-2">
       {projects.map((project) => (
         <li key={project.id}>
-          <ProjectCard project={project} headingLevel="h3" />
+          <ProjectCard project={project} listHref={homePath} headingLevel="h3" />
         </li>
       ))}
     </ul>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { visitorProjects, visitorTechnologies } from "@/content/visitor-content";
+import { RestoreListScroll } from "@/site/list-return";
 import { projectsFilteredPath, technologyFrom } from "@/site/paths";
 import { ProjectCard } from "@/site/project-card";
 import { ProjectGrid } from "@/site/project-grid";
@@ -44,6 +45,7 @@ async function FilteredProjects({ searchParams }: Pick<PageProps<"/projects">, "
   }
   return (
     <>
+      <RestoreListScroll href={projectsFilteredPath(technology)} />
       <TechnologyFilter technologies={technologies} chosen={technology} />
       {projects.length === 0 && (
         <p className="glass mt-8 rounded-[2rem] p-8 text-muted">
@@ -57,7 +59,7 @@ async function FilteredProjects({ searchParams }: Pick<PageProps<"/projects">, "
       <ProjectGrid
         cards={projects.map((project, index) => ({
           projectId: project.id,
-          card: <ProjectCard project={project} priority={index < 2} />,
+          card: <ProjectCard project={project} listHref={projectsFilteredPath(technology)} priority={index < 2} />,
         }))}
       />
     </>

@@ -1,3 +1,6 @@
+/** The home page, which leads with the Featured Projects. */
+export const homePath = "/";
+
 /** Where Visitors find every Published Project. */
 export const projectsPagePath = "/projects";
 

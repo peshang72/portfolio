@@ -43,3 +43,31 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+
+/*
+ * View transitions (React's <ViewTransition>, on Link navigations). A
+ * Project's cover grows from its card into the Case Study hero and back
+ * (MorphingCover); the rest of the page crossfades.
+ */
+::view-transition {
+  /* Clicks during a transition reach the page instead of the overlay. */
+  pointer-events: none;
+}
+
+/* Keep in step with the fallback's timing in morphing-cover.tsx. */
+::view-transition-group(.cover-morph) {
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Above the crossfading pages as it moves. */
+  z-index: 10;
+}
+
+/* Reduced motion: every view transition takes no time, so navigation is instant. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
