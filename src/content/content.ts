@@ -81,9 +81,20 @@ export type ProjectUpdateResult =
   | { ok: true; id: number; slug: string; replacedCover: string | null }
   | { ok: false; errors: ProjectErrors };
 
+/** How Visitors narrow the Published Projects: by one technology in the stack. */
+export type PublishedProjectsFilter = { technology?: string | null };
+
 export type ProjectOperations = {
-  /** Published Projects, in the Owner's order. Drafts are never among them. */
-  listPublishedProjects(): Promise<Project[]>;
+  /**
+   * Published Projects, in the Owner's order. Drafts are never among them.
+   * Given a technology, only those whose stack has it, matched exactly.
+   */
+  listPublishedProjects(filter?: PublishedProjectsFilter): Promise<Project[]>;
+  /**
+   * Every technology in a Published Project's stack, each once, in
+   * alphabetical order ignoring case. A technology only Drafts use is never among them.
+   */
+  listPublishedTechnologies(): Promise<string[]>;
   /** The Published Project with this slug, or null for a Draft or an unknown slug. */
   getPublishedProject(slug: string): Promise<Project | null>;
   /**

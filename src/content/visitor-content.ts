@@ -16,11 +16,18 @@ export async function visitorProfile() {
   return visitorContent().getProfile();
 }
 
-/** Published Projects, in the Owner's order. */
-export async function visitorProjects() {
+/** Published Projects, in the Owner's order; given a technology, only those built with it. */
+export async function visitorProjects(technology: string | null = null) {
   "use cache";
   cacheTag(contentTags.projects);
-  return visitorContent().listPublishedProjects();
+  return visitorContent().listPublishedProjects({ technology });
+}
+
+/** The technologies Published Projects use, for Visitors to filter the Projects by. */
+export async function visitorTechnologies() {
+  "use cache";
+  cacheTag(contentTags.projects);
+  return visitorContent().listPublishedTechnologies();
 }
 
 /** The Published Project with this slug, or null for a Draft or an unknown slug. */

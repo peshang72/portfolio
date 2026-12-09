@@ -517,6 +517,57 @@ describe("the next project after a Case Study", () => {
   });
 });
 
+/** Creates and Publishes a Project built with this stack, handing back its id. */
+async function publishedWith(title: string, stack: string[]) {
+  const { id } = await created({ title, stack });
+  await asOwner().publishProject(id);
+  return id;
+}
+
+describe("the technologies Visitors can filter by", () => {
+  it("are every technology Published Projects use, each once, in alphabetical order", async () => {
+    await publishedWith("Hair Salon", ["Next.js", "Postgres"]);
+    await publishedWith("Chess Analyzer", ["React", "Next.js", "drizzle"]);
+
+    expect(await asVisitor().listPublishedTechnologies()).toEqual(["drizzle", "Next.js", "Postgres", "React"]);
+  });
+
+  it("never include one only a Draft uses", async () => {
+    await publishedWith("Hair Salon", ["Next.js"]);
+    await created({ title: "Draft work", stack: ["Next.js", "Svelte"] });
+
+    expect(await asVisitor().listPublishedTechnologies()).toEqual(["Next.js"]);
+  });
+});
+
+describe("Published Projects filtered by a technology", () => {
+  it("are only those whose stack has it, in the Owner's order", async () => {
+    const salon = await publishedWith("Hair Salon", ["Next.js", "Postgres"]);
+    const chess = await publishedWith("Chess Analyzer", ["React"]);
+    const octa = await publishedWith("Octa site", ["Next.js"]);
+    await asOwner().reorderProjects([octa, chess, salon]);
+
+    const titles = (await asVisitor().listPublishedProjects({ technology: "Next.js" })).map((p) => p.title);
+
+    expect(titles).toEqual(["Octa site", "Hair Salon"]);
+  });
+
+  it("never include a Draft that uses it", async () => {
+    await publishedWith("Hair Salon", ["Next.js"]);
+    await created({ title: "Draft work", stack: ["Next.js"] });
+
+    const titles = (await asVisitor().listPublishedProjects({ technology: "Next.js" })).map((p) => p.title);
+
+    expect(titles).toEqual(["Hair Salon"]);
+  });
+
+  it("are none for a technology no Published Project uses", async () => {
+    await publishedWith("Hair Salon", ["Next.js"]);
+
+    expect(await asVisitor().listPublishedProjects({ technology: "Svelte" })).toEqual([]);
+  });
+});
+
 describe("the seed", () => {
   it("adds Hair-Salon, octa-site and Chess-Analyzer as Drafts, once", async () => {
     await seedContent(testDb);

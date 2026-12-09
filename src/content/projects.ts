@@ -3,7 +3,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { project, type ProjectStatus } from "@/db/schema";
-import type { ProjectInput, ProjectOperations } from "./content";
+import type { ProjectInput, ProjectOperations, PublishedProjectsFilter } from "./content";
 import { contentTags, type ContentTag } from "./content-tags";
 import { checkProjectInput } from "./project-validation";
 
@@ -19,6 +19,9 @@ const isPublished = eq(project.status, "published");
 
 /** The order the Owner put Projects in: by position, oldest first on a tie. */
 const ownersOrder = [asc(project.position), asc(project.id)];
+
+/** A to Z ignoring case, so "drizzle" sorts beside "Docker", not after "Zod". */
+const alphabetically = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
 
 const slugTaken = {
   ok: false,
@@ -81,11 +84,20 @@ type ProjectOperationsOptions = {
  * from both at once.
  */
 export function projectOperations({ db, assertOwner, refresh }: ProjectOperationsOptions): ProjectOperations {
-  const listPublishedProjects = () =>
-    db.select().from(project).where(isPublished).orderBy(...ownersOrder);
+  const listPublishedProjects = ({ technology }: PublishedProjectsFilter = {}) => {
+    // jsonb containment: the stack array holds this exact string.
+    const usesTechnology = technology ? sql`${project.stack} @> ${JSON.stringify([technology])}::jsonb` : undefined;
+    return db.select().from(project).where(and(isPublished, usesTechnology)).orderBy(...ownersOrder);
+  };
 
   return {
     listPublishedProjects,
+
+    async listPublishedTechnologies() {
+      const technology = sql<string>`jsonb_array_elements_text(${project.stack})`;
+      const rows = await db.selectDistinct({ technology }).from(project).where(isPublished);
+      return rows.map((row) => row.technology).sort(alphabetically);
+    },
 
     async getNextPublishedProject(slug) {
       const published = await listPublishedProjects();
