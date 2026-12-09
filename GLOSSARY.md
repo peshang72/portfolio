@@ -40,8 +40,12 @@ _Avoid_: about, bio (bio is one field of the Profile)
 One dated item of the Owner's history, either a job (experience) or a qualification (education).
 _Avoid_: resume item, job
 
+**Technology**
+One entry in a Project's stack, such as Next.js or Postgres. Visitors filter the Projects by Technology on /projects; only Technologies a Published Project uses are offered.
+_Avoid_: tag, tool
+
 **Skill**
-A technology or ability the Owner lists.
+A technology or ability the Owner lists on the Profile, independent of any Project's stack. A Skill is not a Technology, though they often share a name.
 
 **Service**
 Something the Owner offers to clients.
@@ -55,6 +59,7 @@ _Avoid_: lead, message, contact
 - The Owner has exactly one **Profile**, and many **Projects**, **Timeline Entries**, **Skills** and **Services**.
 - A **Project** is either **Draft** or **Published**; only a **Published** Project can be **Featured**.
 - Each **Project** has exactly one **Case Study**.
+- A **Project**'s stack lists its **Technologies**, each once.
 
 ## Flagged ambiguities
 

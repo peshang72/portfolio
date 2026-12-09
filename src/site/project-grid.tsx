@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useReducedMotion } from "./motion-preference";
 
 /** A Project's card, rendered on the server, keyed by the Project so it keeps its place between filters. */
-export type GridCard = { id: number; card: ReactNode };
+export type GridCard = { projectId: number; card: ReactNode };
 
 /**
  * The Projects grid. When the filter changes, cards that no longer match
@@ -21,9 +21,9 @@ export function ProjectGrid({ cards }: { cards: GridCard[] }) {
     // motion they fade where they are instead, as nothing may glide.
     <ul className="relative mt-8 grid gap-6 sm:grid-cols-2">
       <AnimatePresence mode={reduced ? "sync" : "popLayout"} initial={false}>
-        {cards.map(({ id, card }) => (
+        {cards.map(({ projectId, card }) => (
           <motion.li
-            key={id}
+            key={projectId}
             layout={!reduced}
             initial={hidden}
             animate={shown}

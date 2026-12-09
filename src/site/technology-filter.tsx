@@ -8,14 +8,14 @@ import { projectsFilteredPath } from "./paths";
  */
 export function TechnologyFilter({ technologies, chosen }: { technologies: string[]; chosen: string | null }) {
   if (technologies.length === 0) return null;
-  const chips: [label: string, technology: string | null][] = [
-    ["All", null],
-    ...technologies.map((technology) => [technology, technology] as [string, string]),
+  const chips: { label: string; technology: string | null }[] = [
+    { label: "All", technology: null },
+    ...technologies.map((technology) => ({ label: technology, technology })),
   ];
   return (
     <nav aria-label="Filter by technology" className="mt-8">
       <ul className="flex flex-wrap gap-2">
-        {chips.map(([label, technology]) => {
+        {chips.map(({ label, technology }) => {
           const isChosen = technology === chosen;
           return (
             // A technology is never blank, so "" cannot clash with one, even one called "All".

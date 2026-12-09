@@ -56,7 +56,7 @@ async function FilteredProjects({ searchParams }: Pick<PageProps<"/projects">, "
       {/* Kept even when empty, so cards animate out of and back into it. */}
       <ProjectGrid
         cards={projects.map((project, index) => ({
-          id: project.id,
+          projectId: project.id,
           card: <ProjectCard project={project} priority={index < 2} />,
         }))}
       />
